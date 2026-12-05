@@ -416,6 +416,16 @@ export SLICK_PROMPT_K8S_SYMBOL="⎈"        # Default; "" gives the text form (k
 export SLICK_PROMPT_K8S_COLOR=7           # Default
 ```
 
+## Python Environment Detection
+
+Slick shows the active Python environment as `(🐍 project)`. It reads the environment only, in this order: `VIRTUAL_ENV_PROMPT`, the directory name of `VIRTUAL_ENV`, then `PYENV_VERSION`. A project with a `.venv` directory shows nothing until the environment is activated.
+
+Configure the Python marker:
+```bash
+export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"   # Default; "" gives the text form (project)
+export SLICK_PROMPT_PYTHON_ENV_COLOR=7       # Default
+```
+
 ## Ansible Detection
 
 Slick shows `(🅰)` when any `ANSIBLE_*` environment variable is set, for example `ANSIBLE_REMOTE_USER` exported by a project's `.envrc`. If `ANSIBLE_INVENTORY` is set, the basename of its first entry is added: `(🅰 hosts-prod.yml)`. Only the environment is checked; an `ansible.cfg` in the directory or an inventory passed with `-i` does not trigger the marker. It is rendered after the Kubernetes marker.
@@ -465,6 +475,16 @@ export SLICK_PROMPT_PLAIN=0      # Never plain
 
 The transient prompt is not used in plain mode, so the line is not rewritten when a command runs.
 
+## Background Fetch
+
+To show how far the branch is ahead of or behind its remote, Slick runs `git fetch` in the background. It does so at most once every 60 seconds per repository, so the first prompt in a repository fetches and the following ones only read local state. Entering another repository fetches right away, because each repository is timed separately.
+
+```bash
+export SLICK_PROMPT_GIT_FETCH_INTERVAL=60   # Default, in seconds; 0 fetches on every prompt
+export SLICK_PROMPT_GIT_FETCH_TIMEOUT=5     # Default, in seconds
+export SLICK_PROMPT_GIT_FETCH=0             # Never fetch
+```
+
 ## 🔒 Remote Status Detection
 
 Slick automatically detects problems talking to the git remote and shows a marker:
@@ -501,6 +521,10 @@ export SLICK_PROMPT_GIT_OFFLINE_COLOR=3     # Default
 ```
 
 See [TEST_README.md](TEST_README.md#test-auth-lock-detection) for testing instructions.
+
+## Releasing
+
+Releases are prepared on `sandbox`, qualified on `develop`, and published with `just release`. See [RELEASING.md](RELEASING.md).
 
 ___
 Inspired by:
