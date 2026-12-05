@@ -5,10 +5,11 @@ on:
   push:
     branches:
       - '*'
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -18,9 +19,17 @@ jobs:
     uses: ./.github/workflows/coverage.yml
     secrets: inherit
 
+  security:
+    uses: ./.github/workflows/security-audit.yml
+
+  # The same targets, binary checks and packages the release builds, so a broken
+  # build or RPM/DEB definition fails CI on develop instead of the release.
+  # The job name and the first matrix entry are kept as they are: together they
+  # form the status check that older branch protection on main requires.
   build:
     name: Build
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     needs:
       - test
 
@@ -31,61 +40,73 @@ jobs:
             os: ubuntu-latest
             target: x86_64-unknown-linux-musl
 
+          - build: linux-arm
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Get package name from Cargo.toml
-        id: package
-        shell: bash
-        run: |
-          PACKAGE_NAME=$(awk -F '"' '/^name = / {print $2; exit}' Cargo.toml)
-          echo "name=$PACKAGE_NAME" >> $GITHUB_OUTPUT
-          echo "Package name: $PACKAGE_NAME"
-
-      - name: Branch name
-        run: echo "${GITHUB_REF##*/}"
-
-      - name: Get the release version from the tag
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          targets: ${{ matrix.target }}
-
-      - name: Install system deps (musl)
-        if: matrix.build == 'linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y musl-dev musl-tools
-
-      - name: Build zlib for musl
-        if: matrix.build == 'linux'
-        run: |
-          curl -fsSL --retry 3 --retry-all-errors \
-            https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz \
-            -o /tmp/zlib-1.3.1.tar.gz
-          rm -rf /tmp/zlib-src /tmp/musl-zlib
-          mkdir -p /tmp/zlib-src /tmp/musl-zlib
-          tar -xf /tmp/zlib-1.3.1.tar.gz -C /tmp/zlib-src --strip-components=1
-          (
-            cd /tmp/zlib-src
-            CC=musl-gcc ./configure --prefix=/tmp/musl-zlib --static
-            make -j"$(nproc)"
-            make install
-          )
-          {
-            echo 'PKG_CONFIG_ALLOW_CROSS=1'
-            echo 'PKG_CONFIG_PATH=/tmp/musl-zlib/lib/pkgconfig'
-            echo 'CFLAGS_x86_64_unknown_linux_musl=-I/tmp/musl-zlib/include'
-            echo 'LIBRARY_PATH=/tmp/musl-zlib/lib'
-          } >> "$GITHUB_ENV"
-
-      - name: Build (Linux musl)
-        if: matrix.build == 'linux'
-        run: cargo build --release --locked --target ${{ matrix.target }}
+          persist-credentials: false
 
       - name: Build
-        if: matrix.build != 'linux'
-        run: cargo build --release --locked --target ${{ matrix.target }}
+        id: build
+        uses: ./.github/actions/build-binary
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Package RPM and DEB
+        uses: ./.github/actions/linux-packages
+        with:
+          target: ${{ matrix.target }}
+          package: ${{ steps.build.outputs.name }}
+
+  # The same crate checks the release runs, so a package crates.io would refuse (missing
+  # metadata, unpublishable files) fails here on develop, not after the release tag exists.
+  crate:
+    name: Crate
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: ./.github/actions/rust-toolchain
+
+      - name: Package and verify the crate
+        run: cargo package --locked
+
+      - name: Check crates.io would accept it
+        run: cargo publish --dry-run --locked
+
+  # One aggregate check for branch protection and the release flow: it passes only
+  # when every gating job succeeded, so the required check never depends on job or
+  # matrix names. Coverage is reported, not a gate: an upload to a coverage service
+  # failing must not block a release.
+  ci-ok:
+    name: CI OK
+    if: always()
+    needs:
+      - test
+      - security
+      - build
+      - crate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to have succeeded
+        shell: bash
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: ${RESULTS}"
+          for result in ${RESULTS}; do
+            if [[ "${result}" != "success" ]]; then
+              echo "::error::A required job finished with '${result}'."
+              exit 1
+            fi
+          done

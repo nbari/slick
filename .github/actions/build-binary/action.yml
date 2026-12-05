@@ -1,0 +1,99 @@
+name: Build binary
+description: >-
+  Install Rust and the target's prerequisites, then build the locked release binary.
+  Expects the repository to be checked out.
+inputs:
+  target:
+    description: Rust target triple.
+    required: true
+  toolchain:
+    description: stable, or an exact version such as 1.99.1 (a release passes its resolved one).
+    required: false
+    default: stable
+outputs:
+  name:
+    description: Package (binary) name.
+    value: ${{ steps.info.outputs.name }}
+  version:
+    description: Package version.
+    value: ${{ steps.info.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: info
+      uses: ./.github/actions/crate-info
+
+    - uses: ./.github/actions/rust-toolchain
+      with:
+        toolchain: ${{ inputs.toolchain }}
+        targets: ${{ inputs.target }}
+
+    - name: Install musl tools
+      if: contains(inputs.target, 'musl')
+      shell: bash
+      run: |
+        sudo apt-get update -y
+        sudo apt-get install -y musl-dev musl-tools
+
+    # libgit2 is vendored and links zlib statically; a musl-built zlib keeps the
+    # binary free of host libraries on every runner image.
+    - name: Build zlib for musl
+      if: contains(inputs.target, 'musl')
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        curl -fsSL --retry 3 --retry-all-errors \
+          https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz \
+          -o /tmp/zlib-1.3.1.tar.gz
+        echo "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23  /tmp/zlib-1.3.1.tar.gz" | sha256sum --check
+        rm -rf /tmp/zlib-src /tmp/musl-zlib
+        mkdir -p /tmp/zlib-src /tmp/musl-zlib
+        tar -xf /tmp/zlib-1.3.1.tar.gz -C /tmp/zlib-src --strip-components=1
+        (
+          cd /tmp/zlib-src
+          CC=musl-gcc ./configure --prefix=/tmp/musl-zlib --static
+          make -j"$(nproc)"
+          make install
+        )
+        {
+          echo 'PKG_CONFIG_ALLOW_CROSS=1'
+          echo 'PKG_CONFIG_PATH=/tmp/musl-zlib/lib/pkgconfig'
+          echo "CFLAGS_${TARGET//-/_}=-I/tmp/musl-zlib/include"
+          echo 'LIBRARY_PATH=/tmp/musl-zlib/lib'
+        } >> "$GITHUB_ENV"
+
+    # Downloaded crate sources only, never build output, so a build is always from scratch.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: cargo-registry-${{ runner.os }}-
+
+    - name: Build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: cargo build --release --locked --target "${TARGET}"
+
+    # A binary that builds but does not run, or reports another version, fails here. Only
+    # a Linux target runs on the Linux runner; the macOS binary is built for another CPU.
+    - name: Smoke test
+      if: contains(inputs.target, 'linux')
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        NAME: ${{ steps.info.outputs.name }}
+        VERSION: ${{ steps.info.outputs.version }}
+      run: |
+        set -euo pipefail
+        out="$("target/${TARGET}/release/${NAME}" --version)"
+        echo "${out}"
+        if [[ "${out}" != *"${VERSION}"* ]]; then
+          echo "::error::The binary does not report version ${VERSION}."
+          exit 1
+        fi

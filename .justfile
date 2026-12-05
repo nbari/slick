@@ -1,7 +1,26 @@
-# Run all tests
-test: clippy build
+default:
+  @just --list
+
+import '.justfiles/release.just'
+
+# CHANGELOG.md is part of every version bump: `just bump` dates its Unreleased section.
+export RELEASE_BUMP_FILES := "CHANGELOG.md"
+
+_release-bump-metadata version:
+    @bash .github/scripts/changelog.sh release {{quote(version)}}
+
+# Run all checks without changing files (used by `just bump`)
+test: clippy fmt-check build
     cargo test
     ./test.sh
+
+# Verify formatting without modifying source files
+fmt-check:
+  cargo fmt --all -- --check
+
+# Release the tested develop commit and fast-forward main (see RELEASING.md)
+release:
+    @bash .github/scripts/release-develop.sh
 
 # Run benchmarks
 bench:

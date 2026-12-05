@@ -1,171 +1,355 @@
 ---
-name: Deploy
+name: Release
 
+# The operator dispatches the tested develop commit with just release.
 on:
-  push:
-    tags:
-      - '*'
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Full SHA of the tested develop commit
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  test:
-    uses: ./.github/workflows/test.yml
+  guard:
+    name: Release guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      package: ${{ steps.check.outputs.package }}
+      rust: ${{ steps.rust.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the package name and version
+        id: info
+        uses: ./.github/actions/crate-info
+
+      - name: Check the commit can be released
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          INFO_NAME: ${{ steps.info.outputs.name }}
+          INFO_VERSION: ${{ steps.info.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/develop || "$GITHUB_SHA" != "$EXPECTED_SHA" ||
+                "$(git rev-parse HEAD)" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Dispatch on develop with its expected SHA. If develop moved, check CI again."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor origin/main "$GITHUB_SHA"; then
+            echo "::error::Develop must contain main before releasing."
+            exit 1
+          fi
+          bash .github/scripts/check-release-version.sh "$INFO_VERSION"
+          bash .github/scripts/ci-ok-status.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          {
+            echo "version=$INFO_VERSION"
+            echo "package=$INFO_NAME"
+          } >> "$GITHUB_OUTPUT"
+
+      # `stable` moves every few weeks and "Re-run failed jobs" can run a leg hours later, so
+      # it is resolved once here: every job of this run installs exactly this version, and a
+      # re-run keeps this job's output. Nothing in the repository has to be bumped.
+      - name: Resolve the Rust toolchain for this run
+        id: rust
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          version="$(rustc +stable --version | awk '{print $2}')"
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not resolve stable to an exact version (got '${version}')."
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "This release is built with Rust ${version}."
 
   build:
-    name: Build and release
+    name: Build and package (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    needs:
-      - test
-
+    timeout-minutes: 60
+    needs: guard
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
     strategy:
       matrix:
         include:
           - build: linux
             os: ubuntu-latest
             target: x86_64-unknown-linux-musl
-            rpm_arch: x86_64
-
-          - build: linux-arm
+          - build: linux
             os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
-            rpm_arch: aarch64
-
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - name: Get package name from Cargo.toml
-        id: package
+      - name: Build
+        id: build
+        uses: ./.github/actions/build-binary
+        with:
+          target: ${{ matrix.target }}
+          toolchain: ${{ needs.guard.outputs.rust }}
+
+      # Strips the binary too, so the archive holds the same binary as the packages.
+      - name: Package RPM and DEB
+        if: matrix.build == 'linux'
+        uses: ./.github/actions/linux-packages
+        with:
+          target: ${{ matrix.target }}
+          package: ${{ steps.build.outputs.name }}
+
+      - name: Package the archive
         shell: bash
+        env:
+          PACKAGE: ${{ steps.build.outputs.name }}
+          TARGET: ${{ matrix.target }}
         run: |
-          PACKAGE_NAME=$(awk -F '"' '/^name = / {print $2; exit}' Cargo.toml)
-          echo "name=$PACKAGE_NAME" >> $GITHUB_OUTPUT
-          echo "Package name: $PACKAGE_NAME"
+          set -euo pipefail
+          mkdir -p dist
+          dirname="${PACKAGE}-${VERSION}-${TARGET}"
+          mkdir "${dirname}"
+          cp "target/${TARGET}/release/${PACKAGE}" "${dirname}/"
+          tar -czf "dist/${dirname}.tar.gz" "${dirname}"
 
-      - name: Get the release version from the tag
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+      - name: Upload the release files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          overwrite: true
+          if-no-files-found: error
+
+  crate:
+    name: Package the crate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: guard
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: ./.github/actions/rust-toolchain
         with:
-          targets: ${{ matrix.target }}
+          toolchain: ${{ needs.guard.outputs.rust }}
 
-      # Linux-only prerequisites
-      - name: Install system deps (musl)
-        if: contains(matrix.target, 'linux')
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y musl-dev musl-tools
+      - name: Package and verify the crate
+        run: cargo package --locked
 
-      - name: Build zlib for musl
-        if: contains(matrix.target, 'linux')
-        run: |
-          curl -fsSL --retry 3 --retry-all-errors \
-            https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz \
-            -o /tmp/zlib-1.3.1.tar.gz
-          rm -rf /tmp/zlib-src /tmp/musl-zlib
-          mkdir -p /tmp/zlib-src /tmp/musl-zlib
-          tar -xf /tmp/zlib-1.3.1.tar.gz -C /tmp/zlib-src --strip-components=1
-          (
-            cd /tmp/zlib-src
-            CC=musl-gcc ./configure --prefix=/tmp/musl-zlib --static
-            make -j"$(nproc)"
-            make install
-          )
-          TARGET_USCORE="$(echo '${{ matrix.target }}' | tr '-' '_')"
-          {
-            echo 'PKG_CONFIG_ALLOW_CROSS=1'
-            echo 'PKG_CONFIG_PATH=/tmp/musl-zlib/lib/pkgconfig'
-            echo "CFLAGS_${TARGET_USCORE}=-I/tmp/musl-zlib/include"
-            echo 'LIBRARY_PATH=/tmp/musl-zlib/lib'
-          } >> "$GITHUB_ENV"
+      - name: Check crates.io would accept it
+        run: cargo publish --dry-run --locked
 
-      - name: Install packaging tools (RPM/DEB)
-        if: contains(matrix.target, 'linux')
-        run: |
-          cargo install cargo-generate-rpm
-          cargo install cargo-deb --force --locked
+      - name: Upload the crate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-crate
+          path: target/package/${{ needs.guard.outputs.package }}-${{ needs.guard.outputs.version }}.crate
+          overwrite: true
+          if-no-files-found: error
 
-      # Build once for Linux (musl)
-      - name: Build Linux (musl)
-        if: contains(matrix.target, 'linux')
-        run: cargo build --release --locked --target ${{ matrix.target }}
+  release:
+    name: GitHub release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs:
+      - guard
+      - build
+      - crate
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    outputs:
+      crate_checksum: ${{ steps.publish.outputs.crate_checksum }}
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      PACKAGE: ${{ needs.guard.outputs.package }}
+      RUST: ${{ needs.guard.outputs.rust }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      # Strip once and prep paths for both packagers
-      - name: Strip and prepare packaging paths (Linux)
-        if: contains(matrix.target, 'linux')
-        run: |
-          BIN="target/${{ matrix.target }}/release/${{ steps.package.outputs.name }}"
-          ls -al "$BIN"
-          strip -s "$BIN" || true
-          # Ensure cargo-generate-rpm's asset path exists without copying the file
-          mkdir -p target/release
-          ln -sf "../${{ matrix.target }}/release/${{ steps.package.outputs.name }}" "target/release/${{ steps.package.outputs.name }}"
-          ls -al target/release/${{ steps.package.outputs.name }}
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: dist-*
+          path: incoming
 
-      - name: Generate RPM
-        if: contains(matrix.target, 'linux')
-        run: |
-          cargo generate-rpm --arch ${{ matrix.rpm_arch }}
-          RPM_PATH="$(find target/generate-rpm -type f -name '*.rpm' -print -quit)"
-          echo "RPM_ASSET=$RPM_PATH" >> $GITHUB_ENV
-          echo "RPM: $RPM_PATH"
-
-      - name: Generate DEB (musl static)
-        if: contains(matrix.target, 'linux')
-        run: |
-          cargo deb --no-build --target ${{ matrix.target }}
-          DEB_PATH="$(find target -type f -name '*.deb' -print -quit)"
-          echo "DEB_ASSET=$DEB_PATH" >> $GITHUB_ENV
-          echo "DEB: $DEB_PATH"
-
-      # Non-Linux builds (macOS)
-      - name: Build
-        if: ${{ !contains(matrix.target, 'linux') }}
-        run: cargo build --release --locked --target ${{ matrix.target }}
-
-      - name: Build archive
+      # An immutable release cannot be completed later, so the file set is checked first.
+      # Keep this list in step with the build matrix: a missing or extra file stops the release.
+      - name: Check the release files
         shell: bash
         run: |
-          binary_name="${{ steps.package.outputs.name }}"
-          dirname="$binary_name-${{ env.VERSION }}-${{ matrix.target }}"
-          mkdir "$dirname"
+          set -euo pipefail
+          mkdir dist
+          shopt -s nullglob dotglob
+          for file in incoming/dist-*/*; do
+            name=${file##*/}
+            if [[ ! -f "$file" || -L "$file" || -e "dist/$name" ]]; then
+              echo "::error::Invalid or duplicate release file: $file"
+              exit 1
+            fi
+            mv -- "$file" "dist/$name"
+          done
+          expected="$(
+            {
+              for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl; do
+                echo "${PACKAGE}-${VERSION}-${target}.tar.gz"
+              done
+              echo "${PACKAGE}-${VERSION}.crate"
+              echo "${PACKAGE}_${VERSION}-1_amd64.deb"
+              echo "${PACKAGE}_${VERSION}-1_arm64.deb"
+              echo "${PACKAGE}-${VERSION}-1.x86_64.rpm"
+              echo "${PACKAGE}-${VERSION}-1.aarch64.rpm"
+            } | sort
+          )"
+          actual="$(find dist -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)"
+          if [[ "${actual}" != "${expected}" ]]; then
+            echo "::error::The built files differ from the expected set."
+            diff <(echo "${expected}") <(echo "${actual}") || true
+            exit 1
+          fi
 
-          mv "target/${{ matrix.target }}/release/$binary_name" "$dirname"
+      - name: Write the checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
 
-          tar -czf "$dirname.tar.gz" "$dirname"
-          echo "ASSET=$dirname.tar.gz" >> $GITHUB_ENV
-
-      # Skip release if the tag starts with 't'
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name, 't')
-        uses: softprops/action-gh-release@v3
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with:
-          draft: false
-          files: |-
-            ${{ env.ASSET }}
-            ${{ env.RPM_ASSET }}
-            ${{ env.DEB_ASSET }}
+          subject-path: dist/*
+
+      # The notes are this version's CHANGELOG.md section; a version without one is refused,
+      # so a release cannot go out undocumented.
+      - name: Write the release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' --exclude "$VERSION" "$GITHUB_SHA" 2>/dev/null || true)"
+          changes="$(bash .github/scripts/changelog.sh notes "$VERSION")"
+          {
+            echo "${changes}"
+            if [[ -n "${previous}" ]]; then
+              echo
+              echo "**Full changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${previous}...${VERSION}"
+            fi
+            echo
+            echo "## Verify a download"
+            echo
+            echo '```sh'
+            echo 'sha256sum --check --ignore-missing SHA256SUMS'
+            echo "gh attestation verify <file> --repo ${GITHUB_REPOSITORY} --signer-workflow ${GITHUB_REPOSITORY}/.github/workflows/release.yml"
+            echo '```'
+            echo
+            echo "Built from \`${GITHUB_SHA}\` with Rust ${RUST}."
+          } > "${RUNNER_TEMP}/notes.md"
+          cat "${RUNNER_TEMP}/notes.md"
+
+      - name: Publish and verify the GitHub release
+        id: publish
+        run: bash .github/scripts/github-release.sh
 
   publish:
-    name: Publish
+    name: Publish to crates.io
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs:
-      - build
-    # Only publish to crates.io on tag pushes that DON'T start with 't'
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name,
-      't')
-    continue-on-error: true
+      - guard
+      - release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      PACKAGE: ${{ needs.guard.outputs.package }}
+      CRATE_CHECKSUM: ${{ needs.release.outputs.crate_checksum }}
     steps:
-      - name: Checkout sources
-        uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the registry checksum before uploading
+        id: exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CRATE_CHECKSUM" =~ ^[0-9a-f]{64}$ ]]
+          held="$(bash .github/scripts/crates-io-checksum.sh "$PACKAGE" "$VERSION")"
+          case "$held" in
+            "$CRATE_CHECKSUM")
+              echo "$PACKAGE $VERSION already has the verified checksum."
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              ;;
+            absent) ;;
+            *) echo "::error::crates.io already holds $PACKAGE $VERSION with different bytes."; exit 1 ;;
+          esac
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        if: steps.exists.outputs.published != 'true'
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: ${{ needs.guard.outputs.rust }}
 
-      - run: cargo publish --token ${CRATES_TOKEN}
+      # Short-lived token from crates.io Trusted Publishing; no registry secret is stored.
+      - name: Get a crates.io token
+        id: auth
+        if: steps.exists.outputs.published != 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+
+      - name: Publish
+        if: steps.exists.outputs.published != 'true'
         env:
-          CRATES_TOKEN: ${{ secrets.CRATES_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked --no-verify
+
+      - name: Verify the uploaded crate
+        if: steps.exists.outputs.published != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            if held="$(bash .github/scripts/crates-io-checksum.sh "$PACKAGE" "$VERSION")" &&
+               [[ "$held" != absent ]]; then
+              [[ "$held" == "$CRATE_CHECKSUM" ]] || {
+                echo "::error::crates.io holds $PACKAGE $VERSION with different bytes."
+                exit 1
+              }
+              echo "Verified the crates.io checksum for $PACKAGE $VERSION."
+              exit 0
+            fi
+            if (( attempt < 10 )); then sleep 6; fi
+          done
+          echo "::error::The crates.io checksum is unavailable. Re-run this job to verify the upload."
+          exit 1

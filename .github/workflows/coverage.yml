@@ -5,12 +5,17 @@ on:
   workflow_call:
     secrets:
       CODECOV_TOKEN:
-        required: true
+        required: false
+
+permissions:
+  contents: read
 
 jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -37,12 +42,14 @@ jobs:
           --ignore '../**' --ignore '/*' -o coverage.lcov
 
       - name: Upload to codecov.io
+        if: env.CODECOV_TOKEN != ''
         uses: codecov/codecov-action@v7
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         with:
           files: coverage.lcov
           flags: rust
 
+      # A Coveralls outage must not fail the run: coverage is reported, not a gate.
       - name: Coveralls GitHub Action
         uses: coverallsapp/github-action@v2
+        with:
+          fail-on-error: false

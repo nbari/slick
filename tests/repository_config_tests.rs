@@ -8,6 +8,9 @@ const TEST_WORKFLOW: &str = include_str!("../.github/workflows/test.yml");
 const COVERAGE_WORKFLOW: &str = include_str!("../.github/workflows/coverage.yml");
 const BUILD_WORKFLOW: &str = include_str!("../.github/workflows/build.yml");
 const RELEASE_WORKFLOW: &str = include_str!("../.github/workflows/release.yml");
+const SECURITY_WORKFLOW: &str = include_str!("../.github/workflows/security-audit.yml");
+const BUILD_BINARY_ACTION: &str = include_str!("../.github/actions/build-binary/action.yml");
+const LINUX_PACKAGES_ACTION: &str = include_str!("../.github/actions/linux-packages/action.yml");
 
 const ZLIB_URL: &str = "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz";
 const CURL_RETRIES: &str = "--retry 3 --retry-all-errors";
@@ -30,13 +33,41 @@ fn test_shell_regressions_run_in_ci() {
     assert!(TEST_WORKFLOW.contains("sudo apt-get install -y jq zsh"));
 }
 
+/// A third-party action is either one of the reviewed major tags or pinned to
+/// a full commit SHA with its version in a trailing comment.
+fn is_reviewed_action_reference(reference: &str) -> bool {
+    if matches!(
+        reference,
+        "actions/checkout@v7"
+            | "dtolnay/rust-toolchain@stable"
+            | "codecov/codecov-action@v7"
+            | "coverallsapp/github-action@v2"
+    ) {
+        return true;
+    }
+
+    let Some((pinned, version)) = reference.split_once(" # v") else {
+        return false;
+    };
+    let Some((name, sha)) = pinned.split_once('@') else {
+        return false;
+    };
+    name.contains('/')
+        && sha.len() == 40
+        && sha.chars().all(|character| character.is_ascii_hexdigit())
+        && version.starts_with(|character: char| character.is_ascii_digit())
+}
+
 #[test]
-fn test_workflows_use_current_action_majors() {
+fn test_workflows_use_reviewed_action_references() {
     for workflow in [
         TEST_WORKFLOW,
         COVERAGE_WORKFLOW,
         BUILD_WORKFLOW,
         RELEASE_WORKFLOW,
+        SECURITY_WORKFLOW,
+        BUILD_BINARY_ACTION,
+        LINUX_PACKAGES_ACTION,
     ] {
         for line in workflow.lines() {
             let Some((_, action)) = line.split_once("uses:") else {
@@ -48,18 +79,17 @@ fn test_workflows_use_current_action_majors() {
             }
 
             assert!(
-                matches!(
-                    action,
-                    "actions/checkout@v7"
-                        | "dtolnay/rust-toolchain@stable"
-                        | "codecov/codecov-action@v7"
-                        | "coverallsapp/github-action@v2"
-                        | "softprops/action-gh-release@v3"
-                ),
-                "unexpected or outdated action reference: {action}"
+                is_reviewed_action_reference(action),
+                "unexpected or unpinned action reference: {action}"
             );
         }
     }
+
+    assert!(is_reviewed_action_reference(
+        "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6"
+    ));
+    assert!(!is_reviewed_action_reference("actions/cache@v6"));
+    assert!(!is_reviewed_action_reference("actions/cache@55cc834 # v6"));
 }
 
 #[test]
@@ -115,10 +145,14 @@ fn test_git2_does_not_enable_openssl() {
     }
 }
 
+/// Both CI and the release build through the same local action, which builds
+/// zlib for musl from a checksummed download.
 #[test]
-fn test_musl_workflows_use_reliable_zlib_download() {
+fn test_musl_builds_use_reliable_zlib_download() {
+    assert!(BUILD_BINARY_ACTION.contains(ZLIB_URL));
+    assert!(BUILD_BINARY_ACTION.contains(CURL_RETRIES));
+    assert!(BUILD_BINARY_ACTION.contains("sha256sum --check"));
     for workflow in [BUILD_WORKFLOW, RELEASE_WORKFLOW] {
-        assert!(workflow.contains(ZLIB_URL));
-        assert!(workflow.contains(CURL_RETRIES));
+        assert!(workflow.contains("uses: ./.github/actions/build-binary"));
     }
 }
