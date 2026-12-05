@@ -1,3 +1,21 @@
+## 0.27.0 (2026-12-05)
+
+### Added
+- Added a coding-agent marker, `(🤖 claude)` or `(🤖 codex)`, shown when an agent started the shell. The agent is detected from `CODEX_SESSION_ID`/`CODEX_THREAD_ID`, `CLAUDECODE` and the generic `AI_AGENT` variable, or named explicitly with `SLICK_PROMPT_AGENT` (`0` hides the marker). Configurable with `SLICK_PROMPT_AGENT_SYMBOL` (default `🤖`), `SLICK_PROMPT_AGENT_SYMBOLS` (per-agent symbols such as `claude=✳,codex=◎`) and `SLICK_PROMPT_AGENT_COLOR` (default `7`).
+- Added plain mode (`SLICK_PROMPT_PLAIN`, default `auto`): a one-line prompt with the same content but no colours, no cursor escape codes, an ordinary trailing space and no transient rewrite, for programs that read the terminal. `auto` enables it when a coding agent is detected, `1` forces it and `0` disables it.
+- Added an Ansible marker, `(🅰)`, shown when any `ANSIBLE_*` environment variable is set; with `ANSIBLE_INVENTORY` it adds the inventory name, `(🅰 hosts-prod.yml)`. Configurable with `SLICK_PROMPT_ANSIBLE_SYMBOL` and `SLICK_PROMPT_ANSIBLE_COLOR`.
+- Added the missing `<ITEM>_SYMBOL` settings so every context marker has a color and symbol pair: `SLICK_PROMPT_AWS_SYMBOL` (default `☁`), `SLICK_PROMPT_K8S_SYMBOL` (default `⎈`) and `SLICK_PROMPT_PYTHON_ENV_SYMBOL` (default `🐍`).
+
+### Changed
+- The AWS, Kubernetes and Python markers now show a symbol: `(☁ prod)`, `(⎈ dev-cluster)` and `(🐍 project)` instead of `(aws prod)`, `(k8s dev-cluster)` and `(project)`. Set the symbol to an empty string to restore the text form.
+- Tests now pin `SLICK_PROMPT_AGENT=0` and `SLICK_PROMPT_PLAIN=0` on every `slick` process they start (and in `test.sh` and the zsh regression test), so rendered-prompt assertions do not depend on whether an agent started the test run.
+- Updated dependencies, including Tokio 1.54.1 and libgit2 1.9.7.
+- Removed the redundant `package.homepage` manifest field.
+
+### Performance
+- Throttled the background `git fetch` to at most once per `SLICK_PROMPT_GIT_FETCH_INTERVAL` seconds per repository (default `60`). Previously every prompt in a repository started a fetch, opening a new connection to the remote each time and keeping `slick precmd` alive for the length of the fetch (about 350ms against GitHub over SSH, versus about 2.5ms when the fetch is skipped). The first prompt in a repository that has not been fetched within the interval still fetches immediately, the start time is shared by all shells through the cache directory, and `0` restores a fetch on every prompt.
+- Skipped rendering when an asynchronous git payload is identical to the one already shown. A clean repository sends the same data for the fast and status phases, which rendered and repainted the prompt twice; one of the four `slick prompt` processes per prompt is gone in that case. Elapsed time and the transient timestamp are unaffected.
+
 ## 0.26.0 (2026-08-17)
 
 ### Performance

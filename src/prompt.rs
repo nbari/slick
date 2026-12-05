@@ -1,4 +1,7 @@
-use crate::{context::collect_context_markers, get_env, get_env_var};
+use crate::{
+    context::{collect_context_markers, get_agent_name, plain_mode_enabled},
+    get_env, get_env_var,
+};
 use clap::ArgMatches;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -524,6 +527,106 @@ fn build_full_prompt(
     prompt
 }
 
+/// Length of the zsh prompt sequence at the start of `sequence` (which begins
+/// with `%`), and whether plain mode keeps it.
+///
+/// Kept: `%%`, the psvar literals `%<N>v`, and the path/identity expansions
+/// `%~`, `%n`, `%m`. Everything else (colours, styles, `%E`, truncation, ...)
+/// is styling or terminal control and is dropped, including a `{...}` argument.
+fn prompt_sequence(sequence: &str) -> (usize, bool) {
+    let body = sequence.get(1..).unwrap_or_default();
+    let digits = body.bytes().take_while(u8::is_ascii_digit).count();
+    let Some(code) = body.get(digits..).and_then(|rest| rest.chars().next()) else {
+        // A lone trailing `%`, or `%` followed only by digits.
+        return (sequence.len(), false);
+    };
+    let mut length = 1 + digits + code.len_utf8();
+
+    if code == '{' {
+        // Raw escape block: `%{ ... %}`.
+        let end = sequence.get(length..).and_then(|rest| rest.find("%}"));
+        return (end.map_or(sequence.len(), |end| length + end + 2), false);
+    }
+
+    let keep = match code {
+        '%' | '~' | 'n' | 'm' => digits == 0,
+        'v' => digits > 0,
+        _ => false,
+    };
+    if !keep
+        && sequence
+            .get(length..)
+            .is_some_and(|rest| rest.starts_with('{'))
+    {
+        let end = sequence.get(length..).and_then(|rest| rest.find('}'));
+        length = end.map_or(sequence.len(), |end| length + end + 1);
+    }
+    (length, keep)
+}
+
+/// Removes control characters, dropping whole ANSI escape sequences so that
+/// `ESC[31m` does not leave a visible `[31m` behind. Newlines become spaces.
+fn strip_control_characters(text: &str) -> String {
+    let mut cleaned = String::with_capacity(text.len());
+    let mut characters = text.chars().peekable();
+
+    while let Some(character) = characters.next() {
+        match character {
+            '\n' => cleaned.push(' '),
+            '\x1b' => {
+                if characters.peek() == Some(&'[') {
+                    characters.next();
+                    // CSI: parameters, then one final byte in `@`..=`~`.
+                    for next in characters.by_ref() {
+                        if ('@'..='~').contains(&next) {
+                            break;
+                        }
+                    }
+                } else {
+                    characters.next();
+                }
+            }
+            character if character.is_control() => {}
+            character => cleaned.push(character),
+        }
+    }
+    cleaned
+}
+
+/// Reduces a rendered prompt to plain text for programs that read the terminal.
+///
+/// Keeps only literal text and the prompt sequences listed in
+/// [`prompt_sequence`], drops control characters and escape sequences, joins
+/// the two lines into one, and ends with an ordinary space.
+fn plain_prompt(rendered: &str, non_breaking_space: &str) -> String {
+    let mut plain = String::with_capacity(rendered.len());
+    let mut rest = rendered;
+
+    while let Some(position) = rest.find('%') {
+        let (before, sequence) = rest.split_at(position);
+        plain.push_str(before);
+
+        let (length, keep) = prompt_sequence(sequence);
+        let (matched, after) = sequence.split_at(length.min(sequence.len()));
+        if keep {
+            plain.push_str(matched);
+        }
+        rest = after;
+    }
+    plain.push_str(rest);
+
+    let mut plain = strip_control_characters(&plain);
+    if !non_breaking_space.is_empty()
+        && let Some(stripped) = plain.strip_suffix(non_breaking_space)
+    {
+        plain.truncate(stripped.len());
+    }
+    let trimmed = plain.trim_end().len();
+    plain.truncate(trimmed);
+    plain.push(' ');
+    plain
+}
+
 pub fn display(matches: &ArgMatches) {
     let keymap = matches
         .get_one("keymap")
@@ -544,6 +647,24 @@ pub fn display(matches: &ArgMatches) {
     let is_root_user = is_root();
     let is_remote_user = is_remote();
     let (symbol, prompt_symbol_color) = prompt_symbol(&keymap, &last_return_code, is_root_user);
+
+    if plain_mode_enabled(get_env("SLICK_PROMPT_PLAIN"), get_agent_name().is_some()) {
+        // Same content as the full prompt; the transient form is not used.
+        let rendered = build_full_prompt(
+            &deserialized,
+            is_root_user,
+            is_remote_user,
+            &symbol,
+            &prompt_symbol_color,
+            parse_time_elapsed(matches),
+            &keymap,
+        );
+        print!(
+            "{}",
+            plain_prompt(&rendered, get_env("SLICK_PROMPT_NON_BREAKING_SPACE"))
+        );
+        return;
+    }
 
     if transient {
         print!(
@@ -579,9 +700,48 @@ pub fn display(matches: &ArgMatches) {
 mod tests {
     use super::{
         PromptLiteralEncoding, append_branch, compact_path, compact_path_segments,
-        escape_prompt_literal, git_user_name_is_hidden, prompt_literal_encoding,
+        escape_prompt_literal, git_user_name_is_hidden, plain_prompt, prompt_literal_encoding,
     };
     use std::path::Path;
+
+    #[test]
+    fn test_plain_prompt_strips_colours_and_escapes() {
+        let rendered = "%{\x1b[6 q%}%F{7}(🤖 claude) %F{8}nbari %F{74}%~ %F{160}main %F{5}[M 1]\n%F{5}$%f\u{a0}";
+        assert_eq!(
+            plain_prompt(rendered, "\u{a0}"),
+            "(🤖 claude) nbari %~ main [M 1] $ "
+        );
+    }
+
+    #[test]
+    fn test_plain_prompt_keeps_escaped_literals() {
+        // A branch literally named `%F{1}x` is rendered as `%%F{1}x`.
+        assert_eq!(
+            plain_prompt("%F{3}100%%F{1}x %11v(id)\n%F{5}$%f ", "\u{a0}"),
+            "100%%F{1}x %11v(id) $ "
+        );
+    }
+
+    #[test]
+    fn test_plain_prompt_drops_styling_and_control_characters() {
+        assert_eq!(
+            plain_prompt("%K{red}%B>%b%k a\rb\x1b[31mc\x1b[0m\x07 %U$%u", "\u{a0}"),
+            "> abc $ "
+        );
+        // Numeric colour shorthand, clear-to-end-of-line and truncation go too.
+        assert_eq!(plain_prompt("%1F$%f%E %10<..<x", "\u{a0}"), "$ ..<x ");
+        assert_eq!(plain_prompt("%n@%m %~ %3v", "\u{a0}"), "%n@%m %~ %3v ");
+    }
+
+    #[test]
+    fn test_plain_prompt_survives_truncated_sequences() {
+        assert_eq!(plain_prompt("a %F{12", "\u{a0}"), "a ");
+        assert_eq!(plain_prompt("a %{\x1b[6 q", "\u{a0}"), "a ");
+        assert_eq!(plain_prompt("a %", "\u{a0}"), "a ");
+        assert_eq!(plain_prompt("a %12", "\u{a0}"), "a ");
+        assert_eq!(plain_prompt("a \x1b[31", "\u{a0}"), "a ");
+        assert_eq!(plain_prompt("", ""), " ");
+    }
 
     #[test]
     fn test_escape_prompt_literal() {

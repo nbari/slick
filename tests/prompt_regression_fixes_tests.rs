@@ -12,6 +12,9 @@ use std::{
 fn prompt_command(data: &str, keymap: &str, last_return_code: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
     command
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0");
+    command
         .args([
             "prompt",
             "-e",
@@ -173,12 +176,7 @@ fn test_untrusted_prompt_text_renders_literally_in_both_prompt_modes() {
         ("transition", "PROMPT_SUBST off-to-on transition"),
     ] {
         let rendered = render_with_zsh(&prompt, mode);
-        for literal in [
-            branch,
-            git_user,
-            path_component,
-            &format!("(aws {context})"),
-        ] {
+        for literal in [branch, git_user, path_component, &format!("(☁ {context})")] {
             assert!(
                 rendered.contains(literal),
                 "{description}: literal {literal:?} missing from rendered prompt: {rendered:?}"

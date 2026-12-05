@@ -44,6 +44,24 @@ fn git_fetch_timeout() -> Duration {
         )
 }
 
+/// Decides whether to fetch now and, if so, records the start time first so
+/// other shells in the same repository skip their own fetch.
+fn claim_fetch_slot(stamp_path: Option<&Path>, interval_secs: u64) -> bool {
+    let Some(stamp_path) = stamp_path else {
+        return true;
+    };
+    let now = git::unix_timestamp();
+    let stamp = fs::read_to_string(stamp_path).ok();
+    if !git::fetch_is_due(stamp.as_deref(), now, interval_secs) {
+        return false;
+    }
+    if let Some(parent) = stamp_path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(stamp_path, now.to_string());
+    true
+}
+
 #[derive(Debug, Eq, PartialEq)]
 enum GitFetchOutcome {
     Completed,
@@ -261,6 +279,9 @@ pub async fn render() {
         let fetch_handle = if matches!(
             get_env("SLICK_PROMPT_GIT_FETCH"),
             "0" | "false" | "no" | "off"
+        ) || !claim_fetch_slot(
+            git::get_fetch_stamp_path(&repo).as_deref(),
+            git::fetch_interval_secs(),
         ) {
             None
         } else {

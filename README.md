@@ -186,13 +186,18 @@ export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2
 #### General Settings
 ```bash
 export SLICK_PROMPT_CMD_MAX_EXEC_TIME=5        # Max command time to display (seconds)
+export SLICK_PROMPT_AGENT=                     # Agent name override (unset=detect, 0/false/no/off=hide)
+export SLICK_PROMPT_AGENT_SYMBOL=🤖            # Coding-agent marker symbol
+export SLICK_PROMPT_AGENT_SYMBOLS=             # Per-agent symbols, e.g. "claude=✳,codex=◎"
 export SLICK_PROMPT_GIT_FETCH=1                # Enable git fetch (1=yes, 0/false/no/off=no)
+export SLICK_PROMPT_GIT_FETCH_INTERVAL=60      # Minimum seconds between background fetches per repo (0=every prompt)
 export SLICK_PROMPT_GIT_FETCH_TIMEOUT=5        # Seconds to wait for the background git fetch
 export SLICK_PROMPT_NO_GIT_UNAME=0             # Hide git username (1=hide, 0=show)
+export SLICK_PROMPT_PLAIN=auto                 # Plain one-line prompt (auto=when an agent is detected, 1=always, 0=never)
 export SLICK_PROMPT_NON_BREAKING_SPACE=$' ' # Non-breaking space character (default: U+00A0)
 export SLICK_PROMPT_CURSOR_SHAPE=dynamic       # Block in command/visual mode, bar otherwise
 export SLICK_PROMPT_TRANSIENT=1                # Compact previous prompt in scrollback (0=disable)
-export SLICK_PROMPT_SHORT_CONTEXT=0            # Shorten context markers like (aws prod) -> (aws)
+export SLICK_PROMPT_SHORT_CONTEXT=0            # Shorten context markers like (☁ prod) -> (☁)
 export SLICK_PROMPT_SHORT_PATH=0               # Compact path like ~/p/r/slick (1=short, 0=full %~)
 export SLICK_PROMPT_SHORT_TIMESTAMP=0          # Show only time in transient prompt (1=HH:MM:SS, 0=ISO8601)
 ```
@@ -209,15 +214,21 @@ export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"     # Git remote unreachable symbol
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'  # Default; set to "" to disable
 export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"         # Toolbx marker symbol
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'          # DevPod marker symbol
+export SLICK_PROMPT_AWS_SYMBOL="☁"                 # AWS marker symbol ("" = text form)
+export SLICK_PROMPT_K8S_SYMBOL="⎈"                 # Kubernetes marker symbol ("" = text form)
+export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"             # Ansible marker symbol ("" = text form)
+export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"          # Virtualenv/pyenv symbol ("" = text form)
 ```
 
 #### Colors
 ```bash
 # Colors can be named (red, blue, etc.) or numbers (0-255)
+export SLICK_PROMPT_AGENT_COLOR=7              # Coding-agent marker color
 export SLICK_PROMPT_AWS_COLOR=7               # AWS marker color
 export SLICK_PROMPT_ERROR_COLOR=196            # Error message color
 export SLICK_PROMPT_DEVPOD_COLOR=7             # DevPod marker color
 export SLICK_PROMPT_K8S_COLOR=7                # Kubernetes marker color
+export SLICK_PROMPT_ANSIBLE_COLOR=7            # Ansible marker color
 export SLICK_PROMPT_PATH_COLOR=74              # Directory path color
 export SLICK_PROMPT_PYTHON_ENV_COLOR=7         # Virtualenv/pyenv color
 export SLICK_PROMPT_SYMBOL_COLOR=5             # Prompt symbol color
@@ -378,30 +389,81 @@ export SLICK_PROMPT_DEVPOD_COLOR=7        # Default
 
 ## AWS Detection
 
-Slick detects AWS context from environment variables. It prefers `AWS_PROFILE`, then `AWS_REGION`, then `AWS_DEFAULT_REGION`, and falls back to `(aws)` when only credential variables are present. The marker is text-only and rendered before the path.
+Slick detects AWS context from environment variables. It prefers `AWS_PROFILE`, then `AWS_REGION`, then `AWS_DEFAULT_REGION`, and falls back to `(☁)` when only credential variables are present. The marker is rendered before the path.
 
 **Examples:**
 ```bash
-(aws prod) ~/projects/slick main
+(☁ prod) ~/projects/slick main
 ❯
 
-(aws eu-central-1) ~/projects/slick main
+(☁ eu-central-1) ~/projects/slick main
 ❯
 ```
 
-Configure the AWS marker color:
+Configure the AWS marker:
 ```bash
+export SLICK_PROMPT_AWS_SYMBOL="☁"        # Default; "" gives the text form (aws prod)
 export SLICK_PROMPT_AWS_COLOR=7           # Default
 ```
 
 ## Kubernetes Detection
 
-Slick detects Kubernetes context when `KUBECONFIG` is set. It uses the basename of the first kubeconfig path, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(k8s dev-cluster)`. If the basename cannot be resolved, it falls back to `(k8s)`.
+Slick detects Kubernetes context when `KUBECONFIG` is set. It uses the basename of the first kubeconfig path, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(⎈ dev-cluster)`. If the basename cannot be resolved, it falls back to `(⎈)`.
 
-Configure the Kubernetes marker color:
+Configure the Kubernetes marker:
 ```bash
+export SLICK_PROMPT_K8S_SYMBOL="⎈"        # Default; "" gives the text form (k8s dev-cluster)
 export SLICK_PROMPT_K8S_COLOR=7           # Default
 ```
+
+## Ansible Detection
+
+Slick shows `(🅰)` when any `ANSIBLE_*` environment variable is set, for example `ANSIBLE_REMOTE_USER` exported by a project's `.envrc`. If `ANSIBLE_INVENTORY` is set, the basename of its first entry is added: `(🅰 hosts-prod.yml)`. Only the environment is checked; an `ansible.cfg` in the directory or an inventory passed with `-i` does not trigger the marker. It is rendered after the Kubernetes marker.
+
+Configure the Ansible marker:
+```bash
+export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"    # Default; "" gives the text form (ansible)
+export SLICK_PROMPT_ANSIBLE_COLOR=7       # Default
+```
+
+## Coding Agent Detection
+
+Slick shows a marker when a coding agent started the shell, so you can tell at a glance that a pane belongs to an agent: `(🤖 claude)`, `(🤖 codex)`.
+
+The agent is detected from, in order:
+
+1. `SLICK_PROMPT_AGENT`: an explicit name. `0`, `false`, `no` or `off` hides the marker and switches detection off.
+2. `CODEX_SESSION_ID` or `CODEX_THREAD_ID`: Codex.
+3. `CLAUDECODE`: Claude Code.
+4. `AI_AGENT`: any other tool; the name is the part before the first `_` (`gemini_1-0_agent` renders as `gemini`).
+
+The order is fixed. Agents inherit each other's environment, so a nested session carries several of these at once: Codex started from Claude Code shows `codex`, but Claude Code started from Codex also shows `codex`. Set `SLICK_PROMPT_AGENT` to name the inner tool in that case.
+
+```bash
+export SLICK_PROMPT_AGENT_SYMBOL=🤖                   # Default symbol
+export SLICK_PROMPT_AGENT_SYMBOLS="claude=✳,codex=◎"  # Optional per-agent symbols
+export SLICK_PROMPT_AGENT_COLOR=7                     # Default
+```
+
+With `SLICK_PROMPT_SHORT_CONTEXT=1` the marker shrinks to `(🤖)`.
+
+A terminal multiplexer may start an agent's panes itself, in which case the agent's variables are not inherited. Set the name when opening the pane, for example `herdr pane split --env SLICK_PROMPT_AGENT=claude`.
+
+## Plain Prompt
+
+Programs that read the terminal (coding agents, scripts matching on the prompt) are better served by a prompt without colours, cursor escape codes, a second line or a non-breaking space. Plain mode renders the same information on one line and ends with an ordinary space:
+
+```
+(🤖 claude) nbari ~/projects/slick main [M 1] ⇣2 $ 
+```
+
+```bash
+export SLICK_PROMPT_PLAIN=auto   # Default: plain when a coding agent is detected
+export SLICK_PROMPT_PLAIN=1      # Always plain
+export SLICK_PROMPT_PLAIN=0      # Never plain
+```
+
+The transient prompt is not used in plain mode, so the line is not rewritten when a command runs.
 
 ## 🔒 Remote Status Detection
 

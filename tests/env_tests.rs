@@ -6,7 +6,12 @@
 use slick::get_env;
 
 const ALL_ENV_VARS: &[&str] = &[
+    "SLICK_PROMPT_AGENT_COLOR",
+    "SLICK_PROMPT_AGENT_SYMBOL",
+    "SLICK_PROMPT_PLAIN",
     "SLICK_PROMPT_AWS_COLOR",
+    "SLICK_PROMPT_AWS_SYMBOL",
+    "SLICK_PROMPT_K8S_SYMBOL",
     "SLICK_PROMPT_CMD_MAX_EXEC_TIME",
     "SLICK_PROMPT_CURSOR_SHAPE",
     "SLICK_PROMPT_DEVPOD_COLOR",
@@ -27,10 +32,13 @@ const ALL_ENV_VARS: &[&str] = &[
     "SLICK_PROMPT_GIT_STAGED_COLOR",
     "SLICK_PROMPT_GIT_STATUS_COLOR",
     "SLICK_PROMPT_GIT_UNAME_COLOR",
+    "SLICK_PROMPT_ANSIBLE_COLOR",
+    "SLICK_PROMPT_ANSIBLE_SYMBOL",
     "SLICK_PROMPT_K8S_COLOR",
     "SLICK_PROMPT_NON_BREAKING_SPACE",
     "SLICK_PROMPT_PATH_COLOR",
     "SLICK_PROMPT_PYTHON_ENV_COLOR",
+    "SLICK_PROMPT_PYTHON_ENV_SYMBOL",
     "SLICK_PROMPT_ROOT_COLOR",
     "SLICK_PROMPT_ROOT_SYMBOL",
     "SLICK_PROMPT_SSH_COLOR",
@@ -51,17 +59,17 @@ const OPTIONAL_EMPTY_ENV_VARS: &[&str] = &[];
 
 #[test]
 fn test_get_env_returns_non_empty_defaults() {
-    assert!(!get_env("SLICK_PROMPT_SYMBOL").is_empty());
-    assert!(!get_env("SLICK_PROMPT_ROOT_SYMBOL").is_empty());
-    assert!(!get_env("SLICK_PROMPT_VICMD_SYMBOL").is_empty());
+    assert_ne!(get_env("SLICK_PROMPT_SYMBOL"), "");
+    assert_ne!(get_env("SLICK_PROMPT_ROOT_SYMBOL"), "");
+    assert_ne!(get_env("SLICK_PROMPT_VICMD_SYMBOL"), "");
 }
 
 #[test]
 fn test_get_env_git_remote_symbols_exist() {
-    assert!(!get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD").is_empty());
-    assert!(!get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND").is_empty());
-    assert!(!get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL").is_empty());
-    assert!(!get_env("SLICK_PROMPT_TOOLBOX_SYMBOL").is_empty());
+    assert_ne!(get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD"), "");
+    assert_ne!(get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND"), "");
+    assert_ne!(get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL"), "");
+    assert_ne!(get_env("SLICK_PROMPT_TOOLBOX_SYMBOL"), "");
 }
 
 #[test]

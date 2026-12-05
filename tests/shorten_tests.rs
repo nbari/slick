@@ -78,6 +78,8 @@ fn test_short_path_option_full_prompt() {
     let expected_path = compact_path_for(&workdir, &home);
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_PROMPT_SHORT_PATH", "1")
         .env("HOME", &home)
@@ -98,6 +100,8 @@ fn test_short_path_option_transient_prompt() {
     let expected_path = compact_path_for(&workdir, &home);
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args([
             "prompt",
             "--transient",
@@ -126,6 +130,8 @@ fn test_short_path_option_transient_prompt() {
 #[test]
 fn test_default_path_is_not_shortened() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");
@@ -142,6 +148,8 @@ fn test_short_path_preserves_full_context_markers() {
     let expected_path = compact_path_for(&workdir, &home);
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_PROMPT_SHORT_PATH", "1")
         .env("AWS_PROFILE", "production-high-availability")
@@ -153,7 +161,7 @@ fn test_short_path_preserves_full_context_markers() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(aws production-high-availability)"));
+    assert!(stdout.contains("(☁ production-high-availability)"));
     assert!(stdout.contains(&expected_path));
 }
 
@@ -162,6 +170,8 @@ fn test_short_context_shortens_markers_without_shortening_path() {
     let (_tempdir, home, workdir) = temp_workdir(true);
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_PROMPT_SHORT_CONTEXT", "1")
         .env("AWS_PROFILE", "production-high-availability")
@@ -173,7 +183,7 @@ fn test_short_context_shortens_markers_without_shortening_path() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(aws)"));
+    assert!(stdout.contains("(☁)"));
     assert!(!stdout.contains("production-high-availability"));
     assert!(stdout.contains("%~"));
 }
@@ -183,6 +193,8 @@ fn test_short_path_outside_home_uses_absolute_compact_form() {
     let (_tempdir, home, workdir) = temp_workdir(false);
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_PROMPT_SHORT_PATH", "1")
         .env("HOME", &home)

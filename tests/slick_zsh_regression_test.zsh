@@ -24,6 +24,10 @@ typeset -gi ORIGINAL_KEYMAP_CALLED=0
 
 export SLICK_PATH="$SLICK_BINARY"
 
+# The assertions must not depend on whether an agent started this test run.
+unset CODEX_SESSION_ID CODEX_THREAD_ID CLAUDECODE AI_AGENT SLICK_PROMPT_AGENT
+export SLICK_PROMPT_PLAIN=0
+
 typeset -g TEST_OUTPUT_FILE="tests/.slick_zsh_regression_test.$$.$RANDOM.out"
 trap 'rm -f -- "$TEST_OUTPUT_FILE"' EXIT
 
@@ -224,6 +228,96 @@ SLICK_PROMPT_SHORT_TIMESTAMP=1
 TIMESTAMP_OUTPUT=$(slick_prompt_rfc3339_timestamp)
 [[ "$TIMESTAMP_OUTPUT" == <->:<->:<-> ]] || die "short timestamp should use HH:MM:SS"
 [[ "$TIMESTAMP_OUTPUT" != *T* ]] || die "short timestamp should not use RFC3339"
+
+# An unchanged async payload must not render or repaint again, and skipping it
+# must leave the elapsed time alone until the stream ends.
+exec {dup_fd}< <(print -l -- '{"branch":"a"}' '{"branch":"a"}' '{"branch":"b"}')
+typeset -g slick_prompt_fd=$dup_fd
+slick_prompt_data=""
+slick_prompt_elapsed=7
+slick_prompt_timestamp=1
+ZLE_CALLS=()
+PROMPT="before"
+
+slick_prompt_refresh "$dup_fd"
+[[ "$slick_prompt_data" == '{"branch":"a"}' ]] || die "first payload should be stored"
+[[ "$PROMPT" == "render:23" ]] || die "first payload should render"
+[[ ${#${(M)ZLE_CALLS:#reset-prompt}} -eq 1 ]] || die "first payload should repaint once"
+
+PROMPT="untouched"
+slick_prompt_refresh "$dup_fd"
+[[ "$PROMPT" == "untouched" ]] || die "identical payload must not render again"
+[[ ${#${(M)ZLE_CALLS:#reset-prompt}} -eq 1 ]] || die "identical payload must not repaint"
+[[ "$slick_prompt_elapsed" == 7 ]] || die "skipping a payload must keep the elapsed time"
+[[ "$slick_prompt_timestamp" == 1 ]] || die "skipping a payload must keep the timestamp"
+[[ -n ${slick_prompt_fd-} ]] || die "skipping a payload must keep the stream open"
+
+slick_prompt_refresh "$dup_fd"
+[[ "$slick_prompt_data" == '{"branch":"b"}' ]] || die "changed payload should be stored"
+[[ "$PROMPT" == "render:23" ]] || die "changed payload should render"
+[[ ${#${(M)ZLE_CALLS:#reset-prompt}} -eq 2 ]] || die "changed payload should repaint"
+
+slick_prompt_refresh "$dup_fd"
+[[ -z ${slick_prompt_fd-} ]] || die "stream end should still close the fd after a skipped payload"
+[[ -z ${slick_prompt_elapsed-} ]] || die "stream end should clear the elapsed time"
+fd_is_open "$dup_fd" && die "stream end should close the fd"
+
+# An identical payload must still re-render when another hook replaced psvar,
+# otherwise the literal `$`, backtick and backslash references go stale.
+exec {dup_fd}< <(print -l -- '{"branch":"a"}' '{"branch":"a"}')
+typeset -g slick_prompt_fd=$dup_fd
+slick_prompt_data=""
+slick_prompt_refresh "$dup_fd"
+psvar=('other-hook-value')
+PROMPT="stale"
+ZLE_CALLS=()
+slick_prompt_refresh "$dup_fd"
+[[ "$PROMPT" == "render:23" ]] || die "identical payload must re-render after psvar was replaced"
+slick_prompt_literal_psvars_valid || die "re-render should reinstall the literal psvars"
+assert_contains_call "reset-prompt"
+slick_prompt_refresh "$dup_fd"
+
+# An identical payload must retry when the previous render left PROMPT empty.
+exec {dup_fd}< <(print -l -- '{"branch":"a"}' '{"branch":"a"}')
+typeset -g slick_prompt_fd=$dup_fd
+slick_prompt_data=""
+slick_prompt_refresh "$dup_fd"
+PROMPT=""
+slick_prompt_refresh "$dup_fd"
+[[ "$PROMPT" == "render:23" ]] || die "identical payload must re-render when PROMPT is empty"
+slick_prompt_refresh "$dup_fd"
+
+# The first payload of a prompt is never skipped, even outside a repository.
+exec {dup_fd}< <(print -r -- '{"branch":""}')
+typeset -g slick_prompt_fd=$dup_fd
+slick_prompt_data=""
+PROMPT="before"
+slick_prompt_refresh "$dup_fd"
+[[ "$PROMPT" == "render:23" ]] || die "the first payload must always render"
+slick_prompt_refresh "$dup_fd"
+
+# Plain mode: forced, or automatic when a coding agent started the shell.
+(
+    unset CODEX_SESSION_ID CODEX_THREAD_ID CLAUDECODE AI_AGENT SLICK_PROMPT_AGENT SLICK_PROMPT_PLAIN
+    slick_prompt_plain_enabled && die "plain mode should be off without an agent"
+    SLICK_PROMPT_TRANSIENT=1
+    slick_prompt_transient_enabled || die "transient should stay on without an agent"
+
+    for var in CODEX_SESSION_ID CODEX_THREAD_ID CLAUDECODE AI_AGENT SLICK_PROMPT_AGENT; do
+        ( typeset -x $var=x; slick_prompt_plain_enabled ) || die "$var should enable plain mode"
+        ( typeset -x $var=x; slick_prompt_transient_enabled ) && die "$var should disable transient"
+    done
+
+    for off in 0 false no off; do
+        ( CLAUDECODE=1; SLICK_PROMPT_PLAIN=$off; slick_prompt_plain_enabled ) && die "PLAIN=$off should win over detection"
+        ( CLAUDECODE=1; SLICK_PROMPT_AGENT=$off; slick_prompt_plain_enabled ) && die "AGENT=$off should switch detection off"
+    done
+    for on in 1 true yes on; do
+        ( SLICK_PROMPT_PLAIN=$on; slick_prompt_plain_enabled ) || die "PLAIN=$on should force plain mode"
+    done
+    ( SLICK_PROMPT_PLAIN=1; SLICK_PROMPT_AGENT=0; slick_prompt_plain_enabled ) || die "forced plain mode needs no agent"
+    exit 0
+) || exit 1
 
 # Regression guard for the macOS flicker/output-clearing bug:
 # preexec must tear down the async prompt FD before command output starts.

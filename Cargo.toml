@@ -1,10 +1,9 @@
 [package]
 name = "slick"
-version = "0.26.0"
+version = "0.27.0"
 authors = ["Nicolas Embriz <nbari@tequila.io>"]
 description = "async ZSH prompt"
 documentation = "https://github.com/nbari/slick/blob/master/README.md"
-homepage = "https://github.com/nbari/slick"
 repository = "https://github.com/nbari/slick"
 readme = "README.md"
 exclude = ["AGENTS.md"]

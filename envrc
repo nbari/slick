@@ -21,6 +21,13 @@ export SLICK_PROMPT_CMD_MAX_EXEC_TIME=5
 # Disable for faster prompts in large repos or slow networks
 export SLICK_PROMPT_GIT_FETCH=1
 
+# Minimum seconds between background git fetches of the same repository
+# Default: 60
+# The first prompt in a repository not fetched within the interval fetches at
+# once (so cd-ing into a repo refreshes it); later prompts reuse that result.
+# The timestamp is shared by all shells. Set to 0 to fetch on every prompt.
+#export SLICK_PROMPT_GIT_FETCH_INTERVAL=60
+
 # Seconds to wait for the background git fetch before giving up
 # Default: 5
 # The fetch runs after the prompt is drawn, so this never delays the prompt; it
@@ -96,8 +103,25 @@ export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"
 # Rendered as: (<symbol> <workspace-id>)
 #export SLICK_PROMPT_DEVPOD_SYMBOL=""
 
-# AWS and Kubernetes markers are text-only: (aws ...) and (k8s ...)
-# There are no symbol variables for these markers.
+# AWS marker symbol
+# Default: ☁
+# Rendered as: (<symbol> <profile-or-region>); set to "" for the text form (aws prod)
+#export SLICK_PROMPT_AWS_SYMBOL="☁"
+
+# Kubernetes marker symbol
+# Default: ⎈
+# Rendered as: (<symbol> <kubeconfig-name>); set to "" for the text form (k8s dev-cluster)
+#export SLICK_PROMPT_K8S_SYMBOL="⎈"
+
+# Ansible marker symbol (shown when any ANSIBLE_* variable is set)
+# Default: 🅰
+# Rendered as: (<symbol>) or (<symbol> <inventory>); set to "" for the text form (ansible)
+#export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"
+
+# Python environment marker symbol
+# Default: 🐍
+# Rendered as: (<symbol> <env-name>); set to "" for the text form (<env-name>)
+#export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"
 
 # ==========================================
 # COLORS (256-color palette or named colors)
@@ -114,9 +138,28 @@ export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"
 # Default: 196 (bright red)
 export SLICK_PROMPT_ERROR_COLOR=196
 
+# Coding-agent marker, shown when an agent (Claude Code, Codex, ...) started the shell
+# Detected from CODEX_SESSION_ID/CODEX_THREAD_ID, CLAUDECODE and AI_AGENT.
+# Set a name to override detection; 0/false/no/off hides the marker.
+#export SLICK_PROMPT_AGENT=
+# Default symbol: 🤖
+#export SLICK_PROMPT_AGENT_SYMBOL=🤖
+# Per-agent symbols override the default one
+#export SLICK_PROMPT_AGENT_SYMBOLS="claude=✳,codex=◎"
+# Default: 7 (white/gray)
+#export SLICK_PROMPT_AGENT_COLOR=7
+
+# Plain prompt: one line, no colours or escape codes, ordinary trailing space
+# Default: auto (plain when a coding agent is detected); 1 = always, 0 = never
+#export SLICK_PROMPT_PLAIN=auto
+
 # DevPod marker color
 # Default: 7 (white/gray)
 #export SLICK_PROMPT_DEVPOD_COLOR=7
+
+# Ansible marker color
+# Default: 7 (white/gray)
+#export SLICK_PROMPT_ANSIBLE_COLOR=7
 
 # Kubernetes marker color
 # Default: 7 (white/gray)

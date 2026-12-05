@@ -305,10 +305,9 @@ pub fn get_status(repo: &Repository) -> Result<String, Error> {
 ///
 /// An `Option<PathBuf>` containing the full path to the cache file if it can be determined,
 /// otherwise `None`.
-#[must_use]
-pub fn get_auth_cache_path(repo: &Repository) -> Option<PathBuf> {
-    // Use workdir (repo root) instead of .git path for stable cache key
-    // Canonicalize to get absolute path and resolve symlinks
+fn cache_file_path(repo: &Repository, prefix: &str) -> Option<PathBuf> {
+    // Use workdir (repo root) instead of .git path for a stable cache key;
+    // canonicalize to get an absolute path and resolve symlinks.
     let repo_path = repo
         .workdir()
         .and_then(|p| p.canonicalize().ok())?
@@ -320,13 +319,67 @@ pub fn get_auth_cache_path(repo: &Repository) -> Option<PathBuf> {
         .or_else(|_| env::var("HOME").map(|h| format!("{h}/.cache")))
         .ok()?;
 
-    // Create a hash of the canonicalized repo path for the cache filename
     let hash = repo_path.bytes().fold(0u64, |acc, b| {
         acc.wrapping_mul(31).wrapping_add(u64::from(b))
     });
 
     let cache_path = PathBuf::from(cache_dir).join("slick");
-    Some(cache_path.join(format!("auth_{hash:x}")))
+    Some(cache_path.join(format!("{prefix}_{hash:x}")))
+}
+
+/// Path of the per-repository cache holding the last fetch outcome.
+#[must_use]
+pub fn get_auth_cache_path(repo: &Repository) -> Option<PathBuf> {
+    cache_file_path(repo, "auth")
+}
+
+/// Path of the per-repository stamp recording when the last background
+/// `git fetch` was started. Shared by every shell, so they throttle together.
+#[must_use]
+pub fn get_fetch_stamp_path(repo: &Repository) -> Option<PathBuf> {
+    cache_file_path(repo, "fetch")
+}
+
+pub const DEFAULT_FETCH_INTERVAL_SECS: u64 = 60;
+const FETCH_STATUS_MIN_TTL_SECS: u64 = 300;
+const FETCH_STATUS_GRACE_SECS: u64 = 60;
+
+/// Minimum seconds between background fetches of one repository (`0` = every prompt).
+#[must_use]
+pub fn fetch_interval_secs() -> u64 {
+    get_env("SLICK_PROMPT_GIT_FETCH_INTERVAL")
+        .parse::<u64>()
+        .unwrap_or(DEFAULT_FETCH_INTERVAL_SECS)
+}
+
+/// How long a cached fetch outcome (auth failure, unreachable) stays valid.
+///
+/// Five minutes, stretched for long fetch intervals so the warning does not
+/// vanish while the next fetch is still being held back.
+#[must_use]
+pub const fn fetch_status_ttl(interval_secs: u64) -> u64 {
+    let padded = interval_secs.saturating_add(FETCH_STATUS_GRACE_SECS);
+    if padded > FETCH_STATUS_MIN_TTL_SECS {
+        padded
+    } else {
+        FETCH_STATUS_MIN_TTL_SECS
+    }
+}
+
+/// Whether a background fetch should start now.
+///
+/// `interval_secs == 0` means "on every prompt". A missing or unreadable stamp,
+/// or one from the future (clock moved back), counts as due so a broken cache
+/// can never silence fetching for good.
+#[must_use]
+pub fn fetch_is_due(stamp: Option<&str>, now: u64, interval_secs: u64) -> bool {
+    if interval_secs == 0 {
+        return true;
+    }
+    match stamp.and_then(|value| value.trim().parse::<u64>().ok()) {
+        Some(started) if started <= now => now - started >= interval_secs,
+        _ => true,
+    }
 }
 
 /// Reads the cached Git fetch status for a given repository.
@@ -350,8 +403,7 @@ pub fn read_fetch_status(repo: &Repository) -> FetchStatus {
     {
         let now = unix_timestamp();
 
-        // Cache valid for 5 minutes
-        if now.saturating_sub(cached_time) < 300 {
+        if now.saturating_sub(cached_time) < fetch_status_ttl(fetch_interval_secs()) {
             return FetchStatus::from_cache_value(status);
         }
     }

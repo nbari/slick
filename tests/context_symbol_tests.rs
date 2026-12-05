@@ -1,0 +1,198 @@
+//! Every context marker has a `<ITEM>_COLOR` and `<ITEM>_SYMBOL` pair.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::process::Command;
+
+fn render(envs: &[(&str, &str)]) -> String {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    command
+        .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
+        .env_clear()
+        .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
+        .env("SLICK_TEST_TOOLBOXENV_PATH", "/nonexistent/toolboxenv")
+        .env("SLICK_TEST_CONTAINERENV_PATH", "/nonexistent/containerenv");
+    for (key, value) in envs {
+        command.env(key, value);
+    }
+    let output = command.output().expect("slick prompt should run");
+    assert!(output.status.success());
+    String::from_utf8(output.stdout).expect("prompt is UTF-8")
+}
+
+#[test]
+fn test_aws_marker_uses_the_default_symbol() {
+    assert!(render(&[("AWS_PROFILE", "prod")]).contains("%F{7}(☁ prod) "));
+    // Credentials only: nothing to name, so the symbol stands alone.
+    assert!(render(&[("AWS_ACCESS_KEY_ID", "x")]).contains("%F{7}(☁) "));
+    assert!(
+        render(&[("AWS_PROFILE", "prod"), ("SLICK_PROMPT_SHORT_CONTEXT", "1")])
+            .contains("%F{7}(☁) ")
+    );
+}
+
+#[test]
+fn test_aws_marker_symbol_and_color_are_configurable() {
+    let prompt = render(&[
+        ("AWS_PROFILE", "prod"),
+        ("SLICK_PROMPT_AWS_SYMBOL", "AWS"),
+        ("SLICK_PROMPT_AWS_COLOR", "208"),
+    ]);
+    assert!(prompt.contains("%F{208}(AWS prod) "), "{prompt:?}");
+}
+
+#[test]
+fn test_aws_marker_without_a_symbol_keeps_the_text_form() {
+    let text = [("AWS_PROFILE", "prod"), ("SLICK_PROMPT_AWS_SYMBOL", "")];
+    assert!(render(&text).contains("%F{7}(aws prod) "));
+
+    let mut short = text.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    assert!(render(&short).contains("%F{7}(aws) "));
+}
+
+#[test]
+fn test_k8s_marker_uses_the_default_symbol() {
+    let kubeconfig = [("KUBECONFIG", "/tmp/dev-cluster:/tmp/prod-cluster")];
+    assert!(render(&kubeconfig).contains("%F{7}(⎈ dev-cluster) "));
+    assert!(render(&[("KUBECONFIG", "/")]).contains("%F{7}(⎈) "));
+
+    let mut short = kubeconfig.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    assert!(render(&short).contains("%F{7}(⎈) "));
+}
+
+#[test]
+fn test_k8s_marker_symbol_and_color_are_configurable() {
+    let prompt = render(&[
+        ("KUBECONFIG", "/tmp/dev-cluster"),
+        ("SLICK_PROMPT_K8S_SYMBOL", "☸"),
+        ("SLICK_PROMPT_K8S_COLOR", "33"),
+    ]);
+    assert!(prompt.contains("%F{33}(☸ dev-cluster) "), "{prompt:?}");
+}
+
+#[test]
+fn test_k8s_marker_without_a_symbol_keeps_the_text_form() {
+    let text = [
+        ("KUBECONFIG", "/tmp/dev-cluster"),
+        ("SLICK_PROMPT_K8S_SYMBOL", ""),
+    ];
+    assert!(render(&text).contains("%F{7}(k8s dev-cluster) "));
+
+    let mut short = text.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    assert!(render(&short).contains("%F{7}(k8s) "));
+}
+
+#[test]
+fn test_ansible_marker_appears_for_any_ansible_variable() {
+    assert!(!render(&[]).contains("🅰"));
+    assert!(render(&[("ANSIBLE_REMOTE_USER", "devops")]).contains("%F{7}(🅰) "));
+    // Empty values and look-alike names do not count.
+    assert!(!render(&[("ANSIBLE_REMOTE_USER", "")]).contains("🅰"));
+    assert!(!render(&[("ANSIBLEX", "1"), ("MY_ANSIBLE_VAR", "1")]).contains("🅰"));
+}
+
+#[test]
+fn test_ansible_marker_names_the_inventory() {
+    let inventory = [("ANSIBLE_INVENTORY", "inventory/hosts-prod.yml,extra.yml")];
+    assert!(render(&inventory).contains("%F{7}(🅰 hosts-prod.yml) "));
+
+    let mut short = inventory.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    assert!(render(&short).contains("%F{7}(🅰) "));
+}
+
+#[test]
+fn test_ansible_marker_symbol_and_color_are_configurable() {
+    let prompt = render(&[
+        ("ANSIBLE_CONFIG", "/etc/ansible.cfg"),
+        ("SLICK_PROMPT_ANSIBLE_SYMBOL", ""),
+        ("SLICK_PROMPT_ANSIBLE_COLOR", "160"),
+    ]);
+    assert!(prompt.contains("%F{160}(ansible) "), "{prompt:?}");
+}
+
+#[test]
+fn test_ansible_marker_sits_between_k8s_and_python() {
+    let prompt = render(&[
+        ("KUBECONFIG", "/tmp/dev"),
+        ("ANSIBLE_REMOTE_USER", "devops"),
+        ("VIRTUAL_ENV", "/tmp/venvs/project"),
+    ]);
+    let position = |needle: &str| prompt.find(needle).expect(needle);
+    assert!(position("(⎈ dev)") < position("(🅰)"));
+    assert!(position("(🅰)") < position("(🐍 project)"));
+}
+
+#[test]
+fn test_python_marker_uses_the_default_symbol() {
+    let venv = [("VIRTUAL_ENV", "/tmp/venvs/project")];
+    assert!(render(&venv).contains("%F{7}(🐍 project) "));
+
+    let mut short = venv.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    assert!(render(&short).contains("%F{7}(🐍) "));
+}
+
+#[test]
+fn test_python_marker_symbol_and_color_are_configurable() {
+    let prompt = render(&[
+        ("VIRTUAL_ENV", "/tmp/venvs/project"),
+        ("SLICK_PROMPT_PYTHON_ENV_SYMBOL", "py"),
+        ("SLICK_PROMPT_PYTHON_ENV_COLOR", "42"),
+    ]);
+    assert!(prompt.contains("%F{42}(py project) "), "{prompt:?}");
+}
+
+#[test]
+fn test_python_marker_without_a_symbol_keeps_the_text_form() {
+    let text = [
+        ("VIRTUAL_ENV", "/tmp/venvs/project"),
+        ("SLICK_PROMPT_PYTHON_ENV_SYMBOL", ""),
+    ];
+    assert!(render(&text).contains("%F{7}(project) "));
+
+    let mut short = text.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    assert!(render(&short).contains("%F{7}(py) "));
+}
+
+/// A symbol is configuration, not data: prompt escapes in it are the user's
+/// choice, but the detected names next to it must stay literal.
+#[test]
+fn test_marker_names_are_escaped_next_to_symbols() {
+    let prompt = render(&[("AWS_PROFILE", "$(id)%n")]);
+    assert!(prompt.contains(r"(☁ \$(id)%%n) "), "{prompt:?}");
+}
+
+#[test]
+fn test_every_context_marker_documents_a_color_and_symbol_pair() {
+    let help = Command::new(env!("CARGO_BIN_EXE_slick"))
+        .args(["prompt", "--help"])
+        .output()
+        .expect("slick prompt --help should run");
+    let help = String::from_utf8_lossy(&help.stdout).into_owned();
+    let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md"))
+        .expect("README.md");
+    let envrc =
+        std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/envrc")).expect("envrc");
+
+    for item in [
+        "AGENT",
+        "ANSIBLE",
+        "AWS",
+        "DEVPOD",
+        "K8S",
+        "PYTHON_ENV",
+        "TOOLBOX",
+    ] {
+        for suffix in ["COLOR", "SYMBOL"] {
+            let setting = format!("SLICK_PROMPT_{item}_{suffix}");
+            assert_ne!(slick::get_env(&setting), "??", "{setting} is not a setting");
+            for (name, text) in [("--help", &help), ("README.md", &readme), ("envrc", &envrc)] {
+                assert!(text.contains(&setting), "{name} does not mention {setting}");
+            }
+        }
+    }
+}

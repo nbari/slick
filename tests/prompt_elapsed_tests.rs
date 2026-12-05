@@ -15,6 +15,8 @@ fn get_slick_binary() -> String {
 #[test]
 fn test_negative_elapsed_time_does_not_error() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "-3", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");
@@ -36,6 +38,8 @@ fn test_negative_elapsed_time_does_not_error() {
 #[test]
 fn test_negative_elapsed_time_shows_no_elapsed() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "-3", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");
@@ -57,6 +61,8 @@ fn test_negative_elapsed_time_shows_no_elapsed() {
 #[test]
 fn test_zero_elapsed_time_shows_no_elapsed() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");
@@ -75,6 +81,8 @@ fn test_zero_elapsed_time_shows_no_elapsed() {
 #[test]
 fn test_positive_elapsed_time_above_threshold_shows_elapsed() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "10", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");
@@ -94,6 +102,8 @@ fn test_positive_elapsed_time_above_threshold_shows_elapsed() {
 #[test]
 fn test_large_negative_elapsed_time() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "-999", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");
@@ -113,6 +123,8 @@ fn test_large_negative_elapsed_time() {
 #[test]
 fn test_elapsed_time_below_threshold_not_shown() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "3", "-r", "0", "-k", "main", "-d", ""])
         .output()
         .expect("Failed to execute slick");

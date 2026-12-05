@@ -10,6 +10,10 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
+# Rendered prompts must not depend on whether an agent started this run.
+unset CODEX_SESSION_ID CODEX_THREAD_ID CLAUDECODE AI_AGENT SLICK_PROMPT_AGENT
+export SLICK_PROMPT_PLAIN=0
+
 TESTS_RUN=0
 TESTS_PASSED=0
 TESTS_FAILED=0

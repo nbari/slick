@@ -19,6 +19,9 @@ fn slick_binary() -> String {
 
 fn render_prompt(data: &str, envs: &[(&str, &str)]) -> String {
     let mut command = Command::new(slick_binary());
+    command
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0");
     command.args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", data]);
     for (key, value) in envs {
         command.env(key, value);

@@ -83,8 +83,24 @@ function slick_prompt_install_literal_psvars {
 
 slick_prompt_install_literal_psvars
 
+# Mirrors the binary's plain-mode rule: forced on/off by SLICK_PROMPT_PLAIN,
+# otherwise on when a coding agent started this shell.
+function slick_prompt_plain_enabled {
+    case "${SLICK_PROMPT_PLAIN:-auto}" in
+        1|true|yes|on) return 0 ;;
+        0|false|no|off) return 1 ;;
+    esac
+
+    case "${SLICK_PROMPT_AGENT:-}" in
+        0|false|no|off) return 1 ;;
+        ?*) return 0 ;;
+    esac
+
+    [[ -n "${CODEX_SESSION_ID:-}${CODEX_THREAD_ID:-}${CLAUDECODE:-}${AI_AGENT:-}" ]]
+}
+
 function slick_prompt_transient_enabled {
-    [[ "${SLICK_PROMPT_TRANSIENT:-1}" != "0" ]]
+    [[ "${SLICK_PROMPT_TRANSIENT:-1}" != "0" ]] && ! slick_prompt_plain_enabled
 }
 
 function slick_prompt_rfc3339_timestamp {
@@ -143,6 +159,13 @@ function slick_prompt_refresh {
     # Read ONE line per callback (non-blocking!)
     # ZSH will call this function again if there's more data
     if read -r -u $1 line; then
+        # An unchanged payload (a clean repo sends the same data twice) would
+        # render the same prompt again, so skip the render and the repaint.
+        # Another hook may have replaced psvar since; then PROMPT must be rebuilt.
+        # An empty PROMPT means the previous render failed, so try again.
+        if [[ "$line" == "$slick_prompt_data" && -n "$PROMPT" ]] && slick_prompt_literal_psvars_valid; then
+            return
+        fi
         slick_prompt_data="$line"
         slick_prompt_set_prompt "$slick_prompt_exit_status"
         zle && zle reset-prompt

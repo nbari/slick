@@ -25,6 +25,39 @@ pub fn format_context_marker(symbol: &str, name: &str) -> String {
     }
 }
 
+/// Formats a marker whose label starts with a fixed word, such as `aws prod`.
+///
+/// With a symbol the word is replaced by it: `(☁ prod)`, or `(☁)` when short or
+/// when there is no detail. An empty symbol keeps the text form: `(aws prod)`,
+/// or `(aws)` when short.
+fn format_symbol_marker(symbol: &str, word: &str, label: &str, short: bool) -> String {
+    if symbol.is_empty() {
+        return if short {
+            format!("({word})")
+        } else {
+            format!("({label})")
+        };
+    }
+
+    let detail = label.strip_prefix(word).unwrap_or(label);
+    let detail = detail.strip_prefix(' ').unwrap_or(detail);
+    if short || detail.is_empty() {
+        format!("({symbol})")
+    } else {
+        format!("({symbol} {detail})")
+    }
+}
+
+/// `(project)`, or `(🐍 project)` with a symbol; short form `(py)` or `(🐍)`.
+fn format_python_marker(symbol: &str, name: &str, short: bool) -> String {
+    match (symbol.is_empty(), short) {
+        (true, true) => "(py)".to_string(),
+        (true, false) => format!("({name})"),
+        (false, true) => format!("({symbol})"),
+        (false, false) => format!("({symbol} {name})"),
+    }
+}
+
 fn toolbox_env_path() -> PathBuf {
     PathBuf::from(get_env_var_or(
         "SLICK_TEST_TOOLBOXENV_PATH",
@@ -151,6 +184,106 @@ pub fn get_python_env_color(source: PythonEnvSource) -> String {
     }
 }
 
+const AGENT_NAME_MAX_LEN: usize = 24;
+
+/// Keeps an agent name short and free of anything that could disturb the prompt.
+fn sanitize_agent_name(name: &str) -> Option<String> {
+    let cleaned: String = name
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '.'))
+        .take(AGENT_NAME_MAX_LEN)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    (!cleaned.is_empty()).then_some(cleaned)
+}
+
+/// `AI_AGENT` looks like `claude-code_2-1-337_agent`: the tool name comes first.
+fn agent_name_from_ai_agent(ai_agent: &str) -> Option<String> {
+    let name = ai_agent.split('_').next().unwrap_or_default();
+    let name = name.strip_suffix("-code").unwrap_or(name);
+    sanitize_agent_name(name)
+}
+
+/// Works out which coding agent, if any, started this shell.
+///
+/// `SLICK_PROMPT_AGENT` wins (`0`/`false`/`no`/`off` hides the marker). After
+/// that the order is fixed: Codex, Claude Code, then the generic `AI_AGENT`.
+/// Agents inherit each other's environment, so nested sessions carry several
+/// of these at once; Codex started from Claude Code shows `codex`, and the
+/// opposite nesting needs `SLICK_PROMPT_AGENT` to name the inner tool.
+fn get_agent_name_from_env_vars(
+    explicit: &str,
+    codex_session: &str,
+    codex_thread: &str,
+    claude_code: &str,
+    ai_agent: &str,
+) -> Option<String> {
+    if !explicit.is_empty() {
+        if matches!(explicit, "0" | "false" | "no" | "off") {
+            return None;
+        }
+        return Some(sanitize_agent_name(explicit).unwrap_or_else(unnamed_agent));
+    }
+    if !codex_session.is_empty() || !codex_thread.is_empty() {
+        return Some("codex".to_string());
+    }
+    if !claude_code.is_empty() {
+        return Some("claude".to_string());
+    }
+    if ai_agent.is_empty() {
+        return None;
+    }
+    Some(agent_name_from_ai_agent(ai_agent).unwrap_or_else(unnamed_agent))
+}
+
+/// Name used when a variable says an agent is present but yields no usable
+/// name. Presence alone decides plain mode, and `slick.zsh` applies the same
+/// "any of these variables is non-empty" rule, so the two never disagree.
+fn unnamed_agent() -> String {
+    "agent".to_string()
+}
+
+/// The coding agent that started this shell, if one can be detected.
+#[must_use]
+pub fn get_agent_name() -> Option<String> {
+    // Lossy on purpose: a value that is not valid UTF-8 still means an agent
+    // is present, which is all `slick.zsh` checks.
+    let lossy = |name: &str| {
+        std::env::var_os(name)
+            .map_or_else(String::new, |value| value.to_string_lossy().into_owned())
+    };
+    get_agent_name_from_env_vars(
+        &lossy("SLICK_PROMPT_AGENT"),
+        &lossy("CODEX_SESSION_ID"),
+        &lossy("CODEX_THREAD_ID"),
+        &lossy("CLAUDECODE"),
+        &lossy("AI_AGENT"),
+    )
+}
+
+/// Picks the symbol for `agent` from a `name=symbol,name=symbol` list, falling
+/// back to `default_symbol`.
+fn agent_symbol_for<'a>(agent: &str, symbols: &'a str, default_symbol: &'a str) -> &'a str {
+    symbols
+        .split(',')
+        .filter_map(|entry| entry.split_once('='))
+        .find(|(name, _)| name.trim().eq_ignore_ascii_case(agent))
+        .map_or(default_symbol, |(_, symbol)| symbol.trim())
+}
+
+/// Whether the prompt should be rendered without colours or escape codes.
+///
+/// `1`/`true`/`yes`/`on` forces it, `0`/`false`/`no`/`off` forbids it, and any
+/// other value (the default `auto`) follows agent detection.
+#[must_use]
+pub fn plain_mode_enabled(setting: &str, agent_detected: bool) -> bool {
+    match setting {
+        "1" | "true" | "yes" | "on" => true,
+        "0" | "false" | "no" | "off" => false,
+        _ => agent_detected,
+    }
+}
+
 fn get_aws_label_from_env_vars(
     profile: &str,
     region: &str,
@@ -211,9 +344,50 @@ fn get_k8s_label() -> Option<String> {
     get_k8s_label_from_kubeconfig(&get_env_var("KUBECONFIG"))
 }
 
+/// Ansible label from the environment: `ansible <inventory>` when
+/// `ANSIBLE_INVENTORY` names one (basename of the first entry), plain
+/// `ansible` when any other `ANSIBLE_*` variable is set.
+fn get_ansible_label_from_env_vars(inventory: &str, any_ansible_var: bool) -> Option<String> {
+    let first_entry = inventory.split(',').next().unwrap_or_default().trim();
+    let name = Path::new(first_entry)
+        .file_name()
+        .and_then(|segment| segment.to_str())
+        .filter(|segment| !segment.is_empty());
+
+    match name {
+        Some(name) => Some(format!("ansible {name}")),
+        None => any_ansible_var.then(|| "ansible".to_string()),
+    }
+}
+
+fn get_ansible_label() -> Option<String> {
+    let any_ansible_var = std::env::vars_os()
+        .any(|(name, value)| !value.is_empty() && name.as_encoded_bytes().starts_with(b"ANSIBLE_"));
+    if !any_ansible_var {
+        return None;
+    }
+    get_ansible_label_from_env_vars(&get_env_var("ANSIBLE_INVENTORY"), any_ansible_var)
+}
+
 #[must_use]
 pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
-    let mut markers = Vec::with_capacity(5);
+    let mut markers = Vec::with_capacity(7);
+
+    if let Some(agent_name) = get_agent_name() {
+        let symbol = agent_symbol_for(
+            &agent_name,
+            get_env("SLICK_PROMPT_AGENT_SYMBOLS"),
+            get_env("SLICK_PROMPT_AGENT_SYMBOL"),
+        );
+        markers.push(ContextMarker {
+            color: get_env("SLICK_PROMPT_AGENT_COLOR").to_string(),
+            text: if short && !symbol.is_empty() {
+                format!("({symbol})")
+            } else {
+                format_context_marker(symbol, &agent_name)
+            },
+        });
+    }
 
     if let Some(toolbox_name) = get_toolbox_name() {
         markers.push(ContextMarker {
@@ -240,33 +414,47 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
     if let Some(aws_label) = get_aws_label() {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_AWS_COLOR").to_string(),
-            text: if short {
-                "(aws)".to_string()
-            } else {
-                format_context_marker("", &aws_label)
-            },
+            text: format_symbol_marker(
+                get_env("SLICK_PROMPT_AWS_SYMBOL"),
+                "aws",
+                &aws_label,
+                short,
+            ),
         });
     }
 
     if let Some(k8s_label) = get_k8s_label() {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_K8S_COLOR").to_string(),
-            text: if short {
-                "(k8s)".to_string()
-            } else {
-                format_context_marker("", &k8s_label)
-            },
+            text: format_symbol_marker(
+                get_env("SLICK_PROMPT_K8S_SYMBOL"),
+                "k8s",
+                &k8s_label,
+                short,
+            ),
+        });
+    }
+
+    if let Some(ansible_label) = get_ansible_label() {
+        markers.push(ContextMarker {
+            color: get_env("SLICK_PROMPT_ANSIBLE_COLOR").to_string(),
+            text: format_symbol_marker(
+                get_env("SLICK_PROMPT_ANSIBLE_SYMBOL"),
+                "ansible",
+                &ansible_label,
+                short,
+            ),
         });
     }
 
     if let Some((python_env, source)) = get_python_env() {
         markers.push(ContextMarker {
             color: get_python_env_color(source),
-            text: if short {
-                "(py)".to_string()
-            } else {
-                format!("({python_env})")
-            },
+            text: format_python_marker(
+                get_env("SLICK_PROMPT_PYTHON_ENV_SYMBOL"),
+                &python_env,
+                short,
+            ),
         });
     }
 
@@ -278,12 +466,158 @@ mod tests {
     #![allow(clippy::expect_used)]
 
     use super::{
+        agent_name_from_ai_agent, agent_symbol_for, format_python_marker, format_symbol_marker,
+        get_agent_name_from_env_vars, get_ansible_label_from_env_vars, plain_mode_enabled,
+        sanitize_agent_name,
+    };
+    use super::{
         format_context_marker, get_aws_label_from_env_vars, get_devpod_name_from_env_vars,
         get_k8s_label_from_kubeconfig, get_toolbox_name_from_paths, parse_pyenv_name,
         parse_toolbox_name, parse_virtual_env_name, strip_pipenv_hash_suffix,
     };
     use std::fs;
     use tempfile::tempdir;
+
+    #[test]
+    fn test_agent_name_from_ai_agent_takes_the_tool_name() {
+        assert_eq!(
+            agent_name_from_ai_agent("claude-code_2-1-337_agent"),
+            Some("claude".to_string())
+        );
+        assert_eq!(
+            agent_name_from_ai_agent("gemini_1-0_agent"),
+            Some("gemini".to_string())
+        );
+        assert_eq!(agent_name_from_ai_agent("Aider"), Some("aider".to_string()));
+        assert_eq!(agent_name_from_ai_agent(""), None);
+        assert_eq!(agent_name_from_ai_agent("_x"), None);
+    }
+
+    #[test]
+    fn test_sanitize_agent_name_drops_prompt_metacharacters() {
+        assert_eq!(
+            sanitize_agent_name("$(id)%F{1}`x`"),
+            Some("idf1x".to_string())
+        );
+        assert_eq!(sanitize_agent_name("%$`\\ "), None);
+        assert_eq!(
+            sanitize_agent_name(&"a".repeat(100)).map(|name| name.len()),
+            Some(24)
+        );
+    }
+
+    #[test]
+    fn test_agent_detection_precedence() {
+        let detect = get_agent_name_from_env_vars;
+        assert_eq!(detect("", "", "", "", ""), None);
+        assert_eq!(detect("", "", "", "1", ""), Some("claude".to_string()));
+        assert_eq!(detect("", "abc", "", "", ""), Some("codex".to_string()));
+        assert_eq!(detect("", "", "abc", "", ""), Some("codex".to_string()));
+        // Codex started from Claude Code inherits its variables: innermost wins.
+        assert_eq!(
+            detect("", "abc", "", "1", "claude-code_2_agent"),
+            Some("codex".to_string())
+        );
+        assert_eq!(
+            detect("", "", "", "", "gemini_1_agent"),
+            Some("gemini".to_string())
+        );
+        assert_eq!(
+            detect("Custom", "abc", "", "1", "x_1"),
+            Some("custom".to_string())
+        );
+        // Present but nameless still counts as an agent, as slick.zsh assumes.
+        assert_eq!(detect("!!!", "", "", "", ""), Some("agent".to_string()));
+        assert_eq!(detect("", "", "", "", "_runner"), Some("agent".to_string()));
+    }
+
+    #[test]
+    fn test_agent_detection_can_be_switched_off() {
+        for value in ["0", "false", "no", "off"] {
+            assert_eq!(
+                get_agent_name_from_env_vars(value, "abc", "", "1", "x_1"),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn test_agent_symbol_for_uses_the_per_agent_map() {
+        let map = "claude=✳, Codex = ◎ ,broken,=x";
+        assert_eq!(agent_symbol_for("claude", map, "🤖"), "✳");
+        assert_eq!(agent_symbol_for("codex", map, "🤖"), "◎");
+        assert_eq!(agent_symbol_for("gemini", map, "🤖"), "🤖");
+        assert_eq!(agent_symbol_for("claude", "", "🤖"), "🤖");
+    }
+
+    #[test]
+    fn test_format_symbol_marker_replaces_the_word_with_the_symbol() {
+        assert_eq!(
+            format_symbol_marker("☁", "aws", "aws prod", false),
+            "(☁ prod)"
+        );
+        assert_eq!(format_symbol_marker("☁", "aws", "aws", false), "(☁)");
+        assert_eq!(format_symbol_marker("☁", "aws", "aws prod", true), "(☁)");
+        assert_eq!(
+            format_symbol_marker("⎈", "k8s", "k8s dev", false),
+            "(⎈ dev)"
+        );
+        // Only the one separator is removed; leading spaces in the name stay.
+        assert_eq!(
+            format_symbol_marker("⎈", "k8s", "k8s   dev", false),
+            "(⎈   dev)"
+        );
+        // A detail that merely starts with the word is kept intact.
+        assert_eq!(
+            format_symbol_marker("☁", "aws", "aws aws-prod", false),
+            "(☁ aws-prod)"
+        );
+    }
+
+    #[test]
+    fn test_format_symbol_marker_without_a_symbol_keeps_the_text_form() {
+        assert_eq!(
+            format_symbol_marker("", "aws", "aws prod", false),
+            "(aws prod)"
+        );
+        assert_eq!(format_symbol_marker("", "aws", "aws", false), "(aws)");
+        assert_eq!(format_symbol_marker("", "k8s", "k8s dev", true), "(k8s)");
+    }
+
+    #[test]
+    fn test_ansible_label() {
+        let label = get_ansible_label_from_env_vars;
+        assert_eq!(label("", false), None);
+        assert_eq!(label("", true), Some("ansible".to_string()));
+        assert_eq!(
+            label("inventory/hosts-prod.yml,other.yml", true),
+            Some("ansible hosts-prod.yml".to_string())
+        );
+        // An inline host list ("host1,") has no file name worth showing twice.
+        assert_eq!(label(" , ", true), Some("ansible".to_string()));
+    }
+
+    #[test]
+    fn test_format_python_marker() {
+        assert_eq!(format_python_marker("", "project", false), "(project)");
+        assert_eq!(format_python_marker("", "project", true), "(py)");
+        assert_eq!(format_python_marker("🐍", "project", false), "(🐍 project)");
+        assert_eq!(format_python_marker("🐍", "project", true), "(🐍)");
+    }
+
+    #[test]
+    fn test_plain_mode_setting() {
+        for on in ["1", "true", "yes", "on"] {
+            assert!(plain_mode_enabled(on, false));
+        }
+        for off in ["0", "false", "no", "off"] {
+            assert!(!plain_mode_enabled(off, true));
+        }
+        for auto in ["auto", "", "garbage"] {
+            assert!(plain_mode_enabled(auto, true));
+            assert!(!plain_mode_enabled(auto, false));
+        }
+    }
 
     #[test]
     fn test_parse_toolbox_name_returns_container_name() {

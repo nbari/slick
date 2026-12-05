@@ -10,12 +10,20 @@ use std::sync::OnceLock;
 static ENV_CACHE: OnceLock<EnvDefaults> = OnceLock::new();
 
 struct EnvDefaults {
+    agent_color: String,
+    agent_symbol: String,
+    agent_symbols: String,
+    plain: String,
     aws_color: String,
+    aws_symbol: String,
     cmd_max_exec_time: String,
     cursor_shape: String,
     devpod_color: String,
     devpod_symbol: String,
+    ansible_color: String,
+    ansible_symbol: String,
     k8s_color: String,
+    k8s_symbol: String,
     error_color: String,
     git_action_color: String,
     git_auth_color: String,
@@ -24,6 +32,7 @@ struct EnvDefaults {
     git_branch_symbol: String,
     git_branch_symbol_color: String,
     git_fetch: String,
+    git_fetch_interval: String,
     git_fetch_timeout: String,
     git_main_branch_color: String,
     git_offline_color: String,
@@ -37,6 +46,7 @@ struct EnvDefaults {
     non_breaking_space: String,
     path_color: String,
     python_env_color: String,
+    python_env_symbol: String,
     root_color: String,
     root_symbol: String,
     ssh_color: String,
@@ -56,14 +66,22 @@ struct EnvDefaults {
 impl EnvDefaults {
     fn new() -> Self {
         Self {
+            agent_color: env::var("SLICK_PROMPT_AGENT_COLOR").unwrap_or_else(|_| "7".into()),
+            agent_symbol: env::var("SLICK_PROMPT_AGENT_SYMBOL").unwrap_or_else(|_| "🤖".into()),
+            agent_symbols: env::var("SLICK_PROMPT_AGENT_SYMBOLS").unwrap_or_default(),
+            plain: env::var("SLICK_PROMPT_PLAIN").unwrap_or_else(|_| "auto".into()),
             aws_color: env::var("SLICK_PROMPT_AWS_COLOR").unwrap_or_else(|_| "7".into()),
+            aws_symbol: env::var("SLICK_PROMPT_AWS_SYMBOL").unwrap_or_else(|_| "☁".into()),
             cmd_max_exec_time: env::var("SLICK_PROMPT_CMD_MAX_EXEC_TIME")
                 .unwrap_or_else(|_| "5".into()),
             cursor_shape: env::var("SLICK_PROMPT_CURSOR_SHAPE")
                 .unwrap_or_else(|_| "dynamic".into()),
             devpod_color: env::var("SLICK_PROMPT_DEVPOD_COLOR").unwrap_or_else(|_| "7".into()),
             devpod_symbol: env::var("SLICK_PROMPT_DEVPOD_SYMBOL").unwrap_or_else(|_| "".into()),
+            ansible_color: env::var("SLICK_PROMPT_ANSIBLE_COLOR").unwrap_or_else(|_| "7".into()),
+            ansible_symbol: env::var("SLICK_PROMPT_ANSIBLE_SYMBOL").unwrap_or_else(|_| "🅰".into()),
             k8s_color: env::var("SLICK_PROMPT_K8S_COLOR").unwrap_or_else(|_| "7".into()),
+            k8s_symbol: env::var("SLICK_PROMPT_K8S_SYMBOL").unwrap_or_else(|_| "⎈".into()),
             error_color: env::var("SLICK_PROMPT_ERROR_COLOR").unwrap_or_else(|_| "196".into()),
             git_action_color: env::var("SLICK_PROMPT_GIT_ACTION_COLOR")
                 .unwrap_or_else(|_| "3".into()),
@@ -78,6 +96,8 @@ impl EnvDefaults {
             git_branch_symbol_color: env::var("SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR")
                 .unwrap_or_else(|_| "2".into()),
             git_fetch: env::var("SLICK_PROMPT_GIT_FETCH").unwrap_or_else(|_| "1".into()),
+            git_fetch_interval: env::var("SLICK_PROMPT_GIT_FETCH_INTERVAL")
+                .unwrap_or_else(|_| "60".into()),
             git_fetch_timeout: env::var("SLICK_PROMPT_GIT_FETCH_TIMEOUT")
                 .unwrap_or_else(|_| "5".into()),
             git_main_branch_color: env::var("SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR")
@@ -104,6 +124,8 @@ impl EnvDefaults {
             path_color: env::var("SLICK_PROMPT_PATH_COLOR").unwrap_or_else(|_| "74".into()),
             python_env_color: env::var("SLICK_PROMPT_PYTHON_ENV_COLOR")
                 .unwrap_or_else(|_| "7".into()),
+            python_env_symbol: env::var("SLICK_PROMPT_PYTHON_ENV_SYMBOL")
+                .unwrap_or_else(|_| "🐍".into()),
             root_color: env::var("SLICK_PROMPT_ROOT_COLOR").unwrap_or_else(|_| "1".into()),
             root_symbol: env::var("SLICK_PROMPT_ROOT_SYMBOL").unwrap_or_else(|_| "#".into()),
             ssh_color: env::var("SLICK_PROMPT_SSH_COLOR").unwrap_or_else(|_| "8".into()),
@@ -129,7 +151,11 @@ pub fn get_env(e: &str) -> &str {
     let cache = ENV_CACHE.get_or_init(EnvDefaults::new);
 
     match e {
+        "SLICK_PROMPT_AGENT_COLOR" => &cache.agent_color,
+        "SLICK_PROMPT_AGENT_SYMBOL" => &cache.agent_symbol,
+        "SLICK_PROMPT_AGENT_SYMBOLS" => &cache.agent_symbols,
         "SLICK_PROMPT_AWS_COLOR" => &cache.aws_color,
+        "SLICK_PROMPT_AWS_SYMBOL" => &cache.aws_symbol,
         "SLICK_PROMPT_CMD_MAX_EXEC_TIME" => &cache.cmd_max_exec_time,
         "SLICK_PROMPT_CURSOR_SHAPE" => &cache.cursor_shape,
         "SLICK_PROMPT_DEVPOD_COLOR" => &cache.devpod_color,
@@ -142,6 +168,7 @@ pub fn get_env(e: &str) -> &str {
         "SLICK_PROMPT_GIT_BRANCH_SYMBOL" => &cache.git_branch_symbol,
         "SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR" => &cache.git_branch_symbol_color,
         "SLICK_PROMPT_GIT_FETCH" => &cache.git_fetch,
+        "SLICK_PROMPT_GIT_FETCH_INTERVAL" => &cache.git_fetch_interval,
         "SLICK_PROMPT_GIT_FETCH_TIMEOUT" => &cache.git_fetch_timeout,
         "SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR" | "SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR" => {
             &cache.git_main_branch_color
@@ -155,9 +182,14 @@ pub fn get_env(e: &str) -> &str {
         "SLICK_PROMPT_GIT_STATUS_COLOR" => &cache.git_status_color,
         "SLICK_PROMPT_GIT_UNAME_COLOR" => &cache.git_uname_color,
         "SLICK_PROMPT_NON_BREAKING_SPACE" => &cache.non_breaking_space,
+        "SLICK_PROMPT_ANSIBLE_COLOR" => &cache.ansible_color,
+        "SLICK_PROMPT_ANSIBLE_SYMBOL" => &cache.ansible_symbol,
         "SLICK_PROMPT_K8S_COLOR" => &cache.k8s_color,
+        "SLICK_PROMPT_K8S_SYMBOL" => &cache.k8s_symbol,
         "SLICK_PROMPT_PATH_COLOR" => &cache.path_color,
+        "SLICK_PROMPT_PLAIN" => &cache.plain,
         "SLICK_PROMPT_PYTHON_ENV_COLOR" => &cache.python_env_color,
+        "SLICK_PROMPT_PYTHON_ENV_SYMBOL" => &cache.python_env_symbol,
         "SLICK_PROMPT_ROOT_COLOR" => &cache.root_color,
         "SLICK_PROMPT_ROOT_SYMBOL" => &cache.root_symbol,
         "SLICK_PROMPT_SSH_COLOR" => &cache.ssh_color,

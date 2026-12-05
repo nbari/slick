@@ -44,6 +44,8 @@ fn test_toolbox_marker_renders_with_default_symbol_before_path() {
     let (_tempdir, toolboxenv_path, containerenv_path) = write_toolbox_metadata();
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_TEST_TOOLBOXENV_PATH", &toolboxenv_path)
@@ -67,6 +69,8 @@ fn test_toolbox_marker_uses_custom_symbol_and_color() {
     let (_tempdir, toolboxenv_path, containerenv_path) = write_toolbox_metadata();
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_PROMPT_TOOLBOX_SYMBOL", "📦")
@@ -89,6 +93,8 @@ fn test_toolbox_marker_is_absent_without_toolbox_metadata() {
     let missing_containerenv = tempdir.path().join(".missing-containerenv");
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_PROMPT_TOOLBOX_SYMBOL", "📦")
@@ -109,6 +115,8 @@ fn test_toolbox_marker_precedes_virtual_env_marker() {
     let (_tempdir, toolboxenv_path, containerenv_path) = write_toolbox_metadata();
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("VIRTUAL_ENV", "/tmp/venvs/project")
@@ -124,7 +132,7 @@ fn test_toolbox_marker_precedes_virtual_env_marker() {
         .find("(▣ codex)")
         .expect("toolbox marker should be present");
     let venv_index = stdout
-        .find("(project)")
+        .find("(🐍 project)")
         .expect("virtualenv marker should be present");
 
     assert!(toolbox_index < venv_index);
@@ -133,6 +141,8 @@ fn test_toolbox_marker_precedes_virtual_env_marker() {
 #[test]
 fn test_devpod_marker_renders_before_path() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("DEVPOD", "true")
@@ -154,6 +164,8 @@ fn test_devpod_marker_renders_before_path() {
 #[test]
 fn test_devpod_marker_uses_custom_symbol_and_color() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("DEVPOD", "true")
@@ -172,6 +184,8 @@ fn test_devpod_marker_uses_custom_symbol_and_color() {
 #[test]
 fn test_devpod_marker_precedes_virtual_env_marker() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("DEVPOD", "true")
@@ -187,7 +201,7 @@ fn test_devpod_marker_precedes_virtual_env_marker() {
         .find("( hfile)")
         .expect("devpod marker should be present");
     let venv_index = stdout
-        .find("(project)")
+        .find("(🐍 project)")
         .expect("virtualenv marker should be present");
 
     assert!(devpod_index < venv_index);
@@ -196,6 +210,8 @@ fn test_devpod_marker_precedes_virtual_env_marker() {
 #[test]
 fn test_virtualenv_marker_uses_configured_color() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("VIRTUAL_ENV", "/tmp/venvs/project")
@@ -206,12 +222,14 @@ fn test_virtualenv_marker_uses_configured_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{42}(project) "));
+    assert!(stdout.contains("%F{42}(🐍 project) "));
 }
 
 #[test]
 fn test_git_branch_renders_with_default_symbol() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -239,6 +257,8 @@ fn test_git_branch_renders_with_default_symbol() {
 #[test]
 fn test_git_branch_symbol_can_be_disabled_with_empty_string() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -268,6 +288,8 @@ fn test_git_branch_symbol_can_be_disabled_with_empty_string() {
 #[test]
 fn test_git_branch_renders_with_custom_symbol() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -296,6 +318,8 @@ fn test_git_branch_renders_with_custom_symbol() {
 #[test]
 fn test_git_branch_symbol_uses_custom_color() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -324,6 +348,8 @@ fn test_git_branch_symbol_uses_custom_color() {
 #[test]
 fn test_git_main_branch_color_prefers_main_env_var() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -353,6 +379,8 @@ fn test_git_main_branch_color_prefers_main_env_var() {
 #[test]
 fn test_git_main_branch_color_falls_back_to_master_env_var() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -381,6 +409,8 @@ fn test_git_main_branch_color_falls_back_to_master_env_var() {
 #[test]
 fn test_pyenv_marker_renders_with_python_env_color() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("PYENV_VERSION", "3.12.1/envs/project")
@@ -391,12 +421,14 @@ fn test_pyenv_marker_renders_with_python_env_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{99}(project) "));
+    assert!(stdout.contains("%F{99}(🐍 project) "));
 }
 
 #[test]
 fn test_pipenv_marker_keeps_internal_hyphens() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("PIPENV_ACTIVE", "1")
@@ -407,13 +439,15 @@ fn test_pipenv_marker_keeps_internal_hyphens() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(my-app) "));
+    assert!(stdout.contains("(🐍 my-app) "));
     assert!(!stdout.contains("(my) "));
 }
 
 #[test]
 fn test_python_env_color_falls_back_to_legacy_pipenv_color() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("PIPENV_ACTIVE", "1")
@@ -425,12 +459,14 @@ fn test_python_env_color_falls_back_to_legacy_pipenv_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{88}(project) "));
+    assert!(stdout.contains("%F{88}(🐍 project) "));
 }
 
 #[test]
 fn test_pyenv_system_only_marker_is_suppressed() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("PYENV_VERSION", "system")
@@ -446,6 +482,8 @@ fn test_pyenv_system_only_marker_is_suppressed() {
 #[test]
 fn test_pyenv_marker_uses_first_real_entry() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("PYENV_VERSION", "system:3.12.1/envs/project")
@@ -455,13 +493,15 @@ fn test_pyenv_marker_uses_first_real_entry() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(project) "));
+    assert!(stdout.contains("(🐍 project) "));
     assert!(!stdout.contains("(system) "));
 }
 
 #[test]
 fn test_pyenv_color_does_not_fall_back_to_legacy_pipenv_color() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("PYENV_VERSION", "3.12.1/envs/project")
@@ -472,13 +512,15 @@ fn test_pyenv_color_does_not_fall_back_to_legacy_pipenv_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{7}(project) "));
-    assert!(!stdout.contains("%F{88}(project) "));
+    assert!(stdout.contains("%F{7}(🐍 project) "));
+    assert!(!stdout.contains("%F{88}(🐍 project) "));
 }
 
 #[test]
 fn test_transient_prompt_renders_single_line_with_timestamp() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -509,6 +551,8 @@ fn test_transient_prompt_renders_single_line_with_timestamp() {
 #[test]
 fn test_transient_prompt_renders_single_line_with_short_timestamp() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -541,6 +585,8 @@ fn test_transient_prompt_keeps_context_markers_but_stays_compact() {
     let (_tempdir, toolboxenv_path, containerenv_path) = write_toolbox_metadata();
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -566,7 +612,7 @@ fn test_transient_prompt_keeps_context_markers_but_stays_compact() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("%F{3}(▣ codex) "));
-    assert!(stdout.contains("%F{7}(project) "));
+    assert!(stdout.contains("%F{7}(🐍 project) "));
     assert!(!stdout.contains("[staged]"));
     assert!(!stdout.contains('\n'));
 }
@@ -574,6 +620,8 @@ fn test_transient_prompt_keeps_context_markers_but_stays_compact() {
 #[test]
 fn test_aws_marker_renders_before_path_with_profile() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("AWS_PROFILE", "prod")
@@ -584,17 +632,19 @@ fn test_aws_marker_renders_before_path_with_profile() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let aws_index = stdout
-        .find("(aws prod)")
+        .find("(☁ prod)")
         .expect("aws marker should be present");
     let path_index = stdout.find("%~").expect("path marker should be present");
 
     assert!(aws_index < path_index);
-    assert!(stdout.contains("%F{7}(aws prod) "));
+    assert!(stdout.contains("%F{7}(☁ prod) "));
 }
 
 #[test]
 fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("KUBECONFIG", "/tmp/dev-cluster:/tmp/prod-cluster")
@@ -605,12 +655,12 @@ fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let k8s_index = stdout
-        .find("(k8s dev-cluster)")
+        .find("(⎈ dev-cluster)")
         .expect("k8s marker should be present");
     let path_index = stdout.find("%~").expect("path marker should be present");
 
     assert!(k8s_index < path_index);
-    assert!(stdout.contains("%F{7}(k8s dev-cluster) "));
+    assert!(stdout.contains("%F{7}(⎈ dev-cluster) "));
 }
 
 #[test]
@@ -618,6 +668,8 @@ fn test_context_marker_order_includes_aws_and_k8s() {
     let (_tempdir, toolboxenv_path, containerenv_path) = write_toolbox_metadata();
 
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("SLICK_TEST_TOOLBOXENV_PATH", &toolboxenv_path)
@@ -640,13 +692,13 @@ fn test_context_marker_order_includes_aws_and_k8s() {
         .find("( hfile)")
         .expect("devpod marker should be present");
     let aws_index = stdout
-        .find("(aws prod)")
+        .find("(☁ prod)")
         .expect("aws marker should be present");
     let k8s_index = stdout
-        .find("(k8s dev-cluster)")
+        .find("(⎈ dev-cluster)")
         .expect("k8s marker should be present");
     let python_index = stdout
-        .find("(project)")
+        .find("(🐍 project)")
         .expect("python marker should be present");
 
     assert!(toolbox_index < devpod_index);
@@ -658,6 +710,8 @@ fn test_context_marker_order_includes_aws_and_k8s() {
 #[test]
 fn test_transient_prompt_includes_aws_and_k8s_markers() {
     let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
         .args([
             "prompt",
@@ -681,7 +735,7 @@ fn test_transient_prompt_includes_aws_and_k8s_markers() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{7}(aws eu-central-1) "));
-    assert!(stdout.contains("%F{7}(k8s dev-cluster) "));
+    assert!(stdout.contains("%F{7}(☁ eu-central-1) "));
+    assert!(stdout.contains("%F{7}(⎈ dev-cluster) "));
     assert!(!stdout.contains('\n'));
 }

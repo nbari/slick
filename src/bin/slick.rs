@@ -19,7 +19,12 @@ async fn main() {
 
 The default values are:
 
+    SLICK_PROMPT_AGENT= (name of the coding agent driving this shell; detected from CODEX_SESSION_ID/CODEX_THREAD_ID, CLAUDECODE and AI_AGENT when unset; 0 hides the marker)
+    SLICK_PROMPT_AGENT_COLOR=7
+    SLICK_PROMPT_AGENT_SYMBOL=🤖
+    SLICK_PROMPT_AGENT_SYMBOLS= (per-agent symbols, e.g. "claude=✳,codex=◎")
     SLICK_PROMPT_AWS_COLOR=7
+    SLICK_PROMPT_AWS_SYMBOL=☁ (set to "" for the text form: (aws prod))
     SLICK_PROMPT_CMD_MAX_EXEC_TIME=5
     SLICK_PROMPT_CURSOR_SHAPE=dynamic (2 in command/visual mode, 6 otherwise; empty disables)
     SLICK_PROMPT_DEVPOD_COLOR=7
@@ -32,6 +37,7 @@ The default values are:
     SLICK_PROMPT_GIT_BRANCH_SYMBOL= (set to "" to disable)
     SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2
     SLICK_PROMPT_GIT_FETCH=1 (if set to 0 disables git fetch)
+    SLICK_PROMPT_GIT_FETCH_INTERVAL=60 (minimum seconds between background fetches per repository; 0 fetches on every prompt)
     SLICK_PROMPT_GIT_FETCH_TIMEOUT=5 (seconds to wait for the background git fetch)
     SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=160
     SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR=160 (deprecated fallback)
@@ -42,11 +48,16 @@ The default values are:
     SLICK_PROMPT_GIT_REMOTE_BEHIND=⇣
     SLICK_PROMPT_GIT_STAGED_COLOR=7
     SLICK_PROMPT_GIT_STATUS_COLOR=5
+    SLICK_PROMPT_ANSIBLE_COLOR=7
+    SLICK_PROMPT_ANSIBLE_SYMBOL=🅰 (set to "" for the text form: (ansible))
     SLICK_PROMPT_K8S_COLOR=7
+    SLICK_PROMPT_K8S_SYMBOL=⎈ (set to "" for the text form: (k8s dev-cluster))
     SLICK_PROMPT_GIT_UNAME_COLOR=8
     SLICK_PROMPT_NON_BREAKING_SPACE="\u{a0}"
     SLICK_PROMPT_PATH_COLOR=74
+    SLICK_PROMPT_PLAIN=auto (one-line prompt without colours or escape codes; auto enables it when an agent is detected, 1 forces it, 0 disables it)
     SLICK_PROMPT_PYTHON_ENV_COLOR=7
+    SLICK_PROMPT_PYTHON_ENV_SYMBOL=🐍 (set to "" for the text form: (project))
     SLICK_PROMPT_ROOT_COLOR=1
     SLICK_PROMPT_ROOT_SYMBOL=#
     SLICK_PROMPT_SSH_COLOR=8
