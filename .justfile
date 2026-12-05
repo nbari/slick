@@ -26,9 +26,9 @@ release:
 bench:
     cargo bench
 
-# Run clippy with strict warnings
+# Run clippy with the same flags as CI
 clippy:
-  cargo clippy --all-targets --all-features
+  cargo clippy --all-targets --all-features -- -D clippy::all -D clippy::nursery -D warnings
 
 # Build release binary
 build:

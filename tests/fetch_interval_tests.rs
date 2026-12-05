@@ -88,6 +88,9 @@ fn fixture() -> Fixture {
     fs::create_dir_all(&fixture.work).expect("work dir");
     fs::create_dir_all(&fixture.bin).expect("bin dir");
     git2::Repository::init(&fixture.work).expect("init repo");
+    // A coverage run makes every `slick` process drop a profile file in its
+    // working directory; keep those out of the repository's status.
+    fs::write(fixture.work.join(".git/info/exclude"), "*.profraw\n").expect("write exclude");
     write_fake_git(&fixture, "exit 0");
     fixture
 }

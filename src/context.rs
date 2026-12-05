@@ -354,10 +354,10 @@ fn get_ansible_label_from_env_vars(inventory: &str, any_ansible_var: bool) -> Op
         .and_then(|segment| segment.to_str())
         .filter(|segment| !segment.is_empty());
 
-    match name {
-        Some(name) => Some(format!("ansible {name}")),
-        None => any_ansible_var.then(|| "ansible".to_string()),
-    }
+    name.map_or_else(
+        || any_ansible_var.then(|| "ansible".to_string()),
+        |name| Some(format!("ansible {name}")),
+    )
 }
 
 fn get_ansible_label() -> Option<String> {
