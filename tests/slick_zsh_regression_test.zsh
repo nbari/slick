@@ -24,6 +24,11 @@ typeset -gi ORIGINAL_KEYMAP_CALLED=0
 
 export SLICK_PATH="$SLICK_BINARY"
 
+# The real `slick precmd` runs against this checkout. Without a fetch it emits
+# exactly two phases; a fetch adds a third whenever the remote branch moved,
+# which made the fd-lifecycle assertions depend on what was pushed meanwhile.
+export SLICK_PROMPT_GIT_FETCH=0
+
 # The assertions must not depend on whether an agent started this test run.
 unset CODEX_SESSION_ID CODEX_THREAD_ID CLAUDECODE AI_AGENT SLICK_PROMPT_AGENT
 export SLICK_PROMPT_PLAIN=0

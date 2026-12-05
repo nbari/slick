@@ -104,8 +104,8 @@ fn test_platform_cargo_test_jobs_run_zsh_regressions() {
     let matrix = workflow_job(TEST_WORKFLOW, "\n  test:", None);
 
     assert!(matrix.contains("- ubuntu-latest"));
-    assert!(matrix.lines().any(|line| line.trim() == "- macos-15"));
-    assert!(matrix.lines().any(|line| line.trim() == "- macos-15-intel"));
+    assert!(matrix.lines().any(|line| line.trim() == "- macos-latest"));
+    assert!(!matrix.contains("intel"), "Intel macOS runners are retired");
 
     let before_test = matrix
         .split_once("run: cargo test")
