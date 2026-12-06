@@ -7,6 +7,8 @@
     clippy::indexing_slicing
 )]
 
+mod common;
+
 use serde_json::Value;
 use slick::git::{fetch_is_due, fetch_status_ttl};
 use std::{
@@ -102,7 +104,7 @@ fn run_precmd_in(fixture: &Fixture, dir: &Path, envs: &[(&str, &str)]) -> Vec<Va
         fixture.bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    let mut command = common::slick_command();
     command
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0");
@@ -485,7 +487,7 @@ fn test_throttle_against_a_real_remote() {
         real_git(&other, &["push", "--quiet"]);
     };
     let precmd = |interval: &str| -> Vec<String> {
-        let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+        let output = common::slick_command()
             .env("SLICK_PROMPT_AGENT", "0")
             .env("SLICK_PROMPT_PLAIN", "0")
             .arg("precmd")

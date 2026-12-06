@@ -102,6 +102,28 @@ mod git_unit_tests {
     }
 
     #[test]
+    fn test_stash_count_matches_git_stash_list() {
+        let (dir, mut repo) = common::create_test_repo();
+        common::create_commit(&repo, "initial commit");
+        assert_eq!(git::stash_count(&repo), 0);
+
+        let signature = git2::Signature::now("Test", "test@example.com").unwrap();
+        for round in 1..=2 {
+            fs::write(dir.path().join("stashed.txt"), format!("{round}")).unwrap();
+            repo.stash_save(
+                &signature,
+                "work in progress",
+                Some(git2::StashFlags::INCLUDE_UNTRACKED),
+            )
+            .unwrap();
+            assert_eq!(git::stash_count(&repo), round);
+        }
+
+        repo.stash_drop(0).unwrap();
+        assert_eq!(git::stash_count(&repo), 1);
+    }
+
+    #[test]
     fn test_is_staged_no_changes() {
         let (_dir, repo) = common::create_test_repo();
         common::create_commit(&repo, "initial commit");

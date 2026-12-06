@@ -12,6 +12,8 @@
 #![allow(clippy::indexing_slicing)]
 #![allow(clippy::panic)]
 
+mod common;
+
 use serde_json::Value;
 use std::{
     path::Path,
@@ -93,7 +95,7 @@ fn repo_ahead_1_behind_2() -> (TempDir, std::path::PathBuf) {
 
 /// Runs `slick precmd` in `work` and returns the `remote` array of every emitted phase.
 fn precmd_phases(work: &Path, cache_dir: &Path, fetch: &str) -> Vec<Vec<String>> {
-    let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .arg("precmd")

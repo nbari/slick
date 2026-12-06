@@ -2,10 +2,10 @@
 
 #![allow(clippy::expect_used)]
 
-use std::process::Command;
+mod common;
 
 fn version_output(flag: &str) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let output = common::slick_command()
         .arg(flag)
         .output()
         .expect("Failed to execute slick");

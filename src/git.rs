@@ -99,6 +99,9 @@ pub struct Prompt {
     /// True if the last `git fetch` failed to reach the remote (network/DNS/host error).
     #[serde(default)]
     pub fetch_failed: bool,
+    /// Number of stash entries.
+    #[serde(default)]
+    pub stash: usize,
 }
 
 /// Outcome of the most recent `git fetch`, as persisted in the cache file.
@@ -207,6 +210,9 @@ pub fn build_prompt_fast(repo: &Repository) -> Prompt {
     if let Ok(staged) = is_staged(repo) {
         prompt.staged = staged;
     }
+
+    // git stash (instant - one reflog read)
+    prompt.stash = stash_count(repo);
 
     prompt
 }
@@ -521,6 +527,13 @@ pub fn is_ahead_behind_remote(repo: &Repository) -> (usize, usize) {
         }
     }
     (0, 0)
+}
+
+/// Number of stash entries: the length of the `refs/stash` reflog, which is
+/// what `git stash list` prints. Zero when nothing is stashed.
+#[must_use]
+pub fn stash_count(repo: &Repository) -> usize {
+    repo.reflog("refs/stash").map_or(0, |reflog| reflog.len())
 }
 
 /// Checks if there are any staged changes in the repository.

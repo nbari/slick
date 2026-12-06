@@ -42,6 +42,9 @@ struct EnvDefaults {
     git_remote_ahead: String,
     git_remote_behind: String,
     git_staged_color: String,
+    git_stash_color: String,
+    git_stash_symbol: String,
+    exit_code: String,
     git_status_color: String,
     git_uname_color: String,
     non_breaking_space: String,
@@ -129,6 +132,9 @@ impl EnvDefaults {
                 themed("\u{f175}", "\u{21e3}"),
             ),
             git_staged_color: var("SLICK_PROMPT_GIT_STAGED_COLOR", themed("#CDD6F4", "7")),
+            git_stash_color: var("SLICK_PROMPT_GIT_STASH_COLOR", themed("#F5A97F", "7")),
+            git_stash_symbol: var("SLICK_PROMPT_GIT_STASH_SYMBOL", themed("\u{f51e}", "")),
+            exit_code: var("SLICK_PROMPT_EXIT_CODE", themed("1", "0")),
             git_status_color: var("SLICK_PROMPT_GIT_STATUS_COLOR", themed("#C6A0F6", "5")),
             git_uname_color: var("SLICK_PROMPT_GIT_UNAME_COLOR", themed("#7C8597", "8")),
             non_breaking_space: var("SLICK_PROMPT_NON_BREAKING_SPACE", "\u{a0}"),
@@ -194,6 +200,9 @@ pub fn get_env(e: &str) -> &str {
         "SLICK_PROMPT_GIT_REMOTE_AHEAD" => &cache.git_remote_ahead,
         "SLICK_PROMPT_GIT_REMOTE_BEHIND" => &cache.git_remote_behind,
         "SLICK_PROMPT_GIT_STAGED_COLOR" => &cache.git_staged_color,
+        "SLICK_PROMPT_GIT_STASH_COLOR" => &cache.git_stash_color,
+        "SLICK_PROMPT_GIT_STASH_SYMBOL" => &cache.git_stash_symbol,
+        "SLICK_PROMPT_EXIT_CODE" => &cache.exit_code,
         "SLICK_PROMPT_GIT_STATUS_COLOR" => &cache.git_status_color,
         "SLICK_PROMPT_GIT_UNAME_COLOR" => &cache.git_uname_color,
         "SLICK_PROMPT_NON_BREAKING_SPACE" => &cache.non_breaking_space,
@@ -239,17 +248,37 @@ pub fn get_env_var_or(e: &str, default: &str) -> String {
 }
 
 #[cfg(test)]
+/// Whether the shell running the tests exports a slick setting. The settings
+/// are read once per process, so a test of the built-in defaults cannot
+/// override them and is skipped; the rendered defaults are still checked by
+/// `tests/theme_tests.rs`, which starts slick with a clean environment.
+pub(crate) fn settings_are_inherited() -> bool {
+    let inherited =
+        std::env::vars_os().any(|(name, _)| name.to_string_lossy().starts_with("SLICK_PROMPT_"));
+    if inherited {
+        eprintln!("skipped: SLICK_PROMPT_* is set in this environment");
+    }
+    inherited
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_get_env_returns_default_symbol() {
+        if settings_are_inherited() {
+            return;
+        }
         // Test with an env var that's unlikely to be set in test environment
         assert_eq!(get_env("SLICK_PROMPT_SYMBOL"), "$");
     }
 
     #[test]
     fn test_get_env_returns_default_colors() {
+        if settings_are_inherited() {
+            return;
+        }
         assert_eq!(get_env("SLICK_PROMPT_ERROR_COLOR"), "#FF6B6B");
         assert_eq!(get_env("SLICK_PROMPT_PATH_COLOR"), "#7DBFE8");
         assert_eq!(get_env("SLICK_PROMPT_GIT_BRANCH_COLOR"), "#F4BF75");

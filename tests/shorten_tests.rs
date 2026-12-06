@@ -3,10 +3,11 @@
 #![allow(clippy::expect_used)]
 #![allow(clippy::panic)]
 
+mod common;
+
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 fn compact_path_for(path: &Path, home: &Path) -> String {
@@ -53,10 +54,6 @@ fn compact_segments(parts: &[&str]) -> String {
     compacted.join("/")
 }
 
-fn get_slick_binary() -> String {
-    env!("CARGO_BIN_EXE_slick").to_string()
-}
-
 fn temp_workdir(home_relative: bool) -> (tempfile::TempDir, PathBuf, PathBuf) {
     let tempdir = tempfile::tempdir().expect("tempdir should be created");
     let home = tempdir.path().join("home");
@@ -77,7 +74,7 @@ fn test_short_path_option_full_prompt() {
     let (_tempdir, home, workdir) = temp_workdir(true);
     let expected_path = compact_path_for(&workdir, &home);
 
-    let output = Command::new(get_slick_binary())
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
@@ -99,7 +96,7 @@ fn test_short_path_option_transient_prompt() {
     let (_tempdir, home, workdir) = temp_workdir(true);
     let expected_path = compact_path_for(&workdir, &home);
 
-    let output = Command::new(get_slick_binary())
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args([
@@ -129,7 +126,7 @@ fn test_short_path_option_transient_prompt() {
 
 #[test]
 fn test_default_path_is_not_shortened() {
-    let output = Command::new(get_slick_binary())
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
@@ -147,7 +144,7 @@ fn test_short_path_preserves_full_context_markers() {
     let (_tempdir, home, workdir) = temp_workdir(true);
     let expected_path = compact_path_for(&workdir, &home);
 
-    let output = Command::new(get_slick_binary())
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
@@ -169,7 +166,7 @@ fn test_short_path_preserves_full_context_markers() {
 fn test_short_context_shortens_markers_without_shortening_path() {
     let (_tempdir, home, workdir) = temp_workdir(true);
 
-    let output = Command::new(get_slick_binary())
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
@@ -192,7 +189,7 @@ fn test_short_context_shortens_markers_without_shortening_path() {
 fn test_short_path_outside_home_uses_absolute_compact_form() {
     let (_tempdir, home, workdir) = temp_workdir(false);
 
-    let output = Command::new(get_slick_binary())
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])

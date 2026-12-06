@@ -1,6 +1,8 @@
 //! Release hygiene: the changelog, the manifest and the documented settings agree.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::{fs, path::Path, process::Command};
 
 fn read(relative: &str) -> String {
@@ -34,7 +36,7 @@ fn test_changelog_top_entry_matches_the_crate_version() {
 
 #[test]
 fn test_binary_reports_the_crate_version() {
-    let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .arg("-V")
@@ -50,7 +52,7 @@ fn test_binary_reports_the_crate_version() {
 /// Every place that lists the settings must mention the fetch settings.
 #[test]
 fn test_fetch_settings_are_documented_everywhere() {
-    let help = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let help = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
         .args(["prompt", "--help"])

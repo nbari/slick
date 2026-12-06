@@ -47,10 +47,19 @@ prompt_data() {
   for marker in "$@"; do
     markers+=("$(json_string "$marker")")
   done
-  printf '{"action":%s,"auth_failed":%s,"fetch_failed":%s,"branch":%s,"remote":[%s],"staged":%s,"status":%s,"u_name":""}' \
+  printf '{"action":%s,"auth_failed":%s,"fetch_failed":%s,"branch":%s,"remote":[%s],"staged":%s,"status":%s,"stash":%s,"u_name":""}' \
     "$(json_string "${PREVIEW_ACTION:-}")" "$auth_failed" "$fetch_failed" \
     "$(json_string "${PREVIEW_BRANCH:-$SLICK_PREVIEW_BRANCH}")" "${(j:,:)markers}" \
-    "${PREVIEW_STAGED:-false}" "$(json_string "$SLICK_PREVIEW_STATUS")"
+    "${PREVIEW_STAGED:-false}" "$(json_string "$SLICK_PREVIEW_STATUS")" \
+    "$(( ${PREVIEW_STASH:-0} ))"
+}
+
+# Whether the classic theme is selected, read as the binary reads it
+# (surrounding whitespace and letter case do not matter).
+is_classic_theme() {
+  local theme=${SLICK_PROMPT_THEME:-}
+  theme=${${theme##[[:space:]]#}%%[[:space:]]#}
+  [[ $theme == (#i)classic ]]
 }
 
 # setting <NAME>: the value slick uses for SLICK_PROMPT_<NAME>: the caller's
@@ -59,7 +68,7 @@ setting() {
   local name=SLICK_PROMPT_$1
   if (( ${(P)+name} )); then
     print -rn -- "${(P)name}"
-  elif [[ ${SLICK_PROMPT_THEME:-} == (#i)classic && -n ${CLASSIC[$1]+set} ]]; then
+  elif is_classic_theme && [[ -n ${CLASSIC[$1]+set} ]]; then
     print -rn -- "$CLASSIC[$1]"
   else
     "$SLICK_BIN" prompt --help | sed -n "s/^ *$name=\"\{0,1\}\([^ \"]*\).*/\1/p"
@@ -281,9 +290,14 @@ show_examples() {
   PREVIEW_ACTION=''
   PREVIEW_STAGED=''
 
+  PREVIEW_STASH=2
   PREVIEW_DATA=$(prompt_data false false)
-  PREVIEW_RETURN=1
-  show_example "Previous command failed"
+  show_example "Stashed changes (2 stashes)"
+  PREVIEW_STASH=''
+
+  PREVIEW_DATA=$(prompt_data false false)
+  PREVIEW_RETURN=130
+  show_example "Previous command failed (exit status 130)"
   PREVIEW_RETURN=''
   PREVIEW_KEYMAP=vicmd
   show_example "Vi command mode"
@@ -327,6 +341,7 @@ show_symbols() {
     'Git behind:GIT_REMOTE_BEHIND:GIT_REMOTE_COLOR'
     'Git authentication failed:GIT_AUTH_SYMBOL:GIT_AUTH_COLOR'
     'Git remote unreachable:GIT_OFFLINE_SYMBOL:GIT_OFFLINE_COLOR'
+    'Git stash count:GIT_STASH_SYMBOL:GIT_STASH_COLOR'
     'Elapsed time:TIME_ELAPSED_SYMBOL:TIME_ELAPSED_COLOR'
     'Prompt:SYMBOL:SYMBOL_COLOR'
     'Vi command mode:VICMD_SYMBOL:VICMD_COLOR'
@@ -334,7 +349,7 @@ show_symbols() {
   )
 
   print -P -- "%BSymbols%b"
-  if [[ ${SLICK_PROMPT_THEME:-} == (#i)classic ]]; then
+  if is_classic_theme; then
     print -r -- "(not listed with the classic theme; the examples above show them)"
     print
     return

@@ -1,12 +1,12 @@
 //! Agent marker and plain mode, checked on the rendered prompt.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::process::Command;
+mod common;
 
 const DATA: &str = r#"{"action":"","branch":"main","remote":["⇣2"],"staged":false,"status":"M 1","u_name":"nbari","auth_failed":false,"fetch_failed":false}"#;
 /// Renders the prompt with a clean agent environment plus `envs`.
 fn render_with(args: &[&str], envs: &[(&str, &str)]) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    let mut command = common::slick_command();
     // Start from an empty environment so the developer's own prompt settings,
     // virtualenv, AWS profile or container cannot leak into the assertions.
     command
@@ -255,7 +255,7 @@ fn test_plain_mode_keeps_elapsed_time_and_mode_symbols() {
     assert!(slow.contains("1m15s"), "{slow:?}");
     assert_is_plain(&slow);
 
-    let command_mode = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let command_mode = common::slick_command()
         .args(["prompt", "-k", "vicmd", "-r", "1", "-d", DATA])
         .env_clear()
         .env("SLICK_PROMPT_PLAIN", "1")
@@ -290,7 +290,7 @@ fn test_plain_mode_replaces_icon_font_symbols_with_words() {
         ("DEVPOD", "true"),
         ("DEVPOD_WORKSPACE_ID", "hfile"),
         ("AWS_PROFILE", "prod"),
-        ("KUBECONFIG", "/tmp/dev-cluster"),
+        ("KUBECONFIG", "/nonexistent/dev-cluster"),
         ("ANSIBLE_REMOTE_USER", "devops"),
         ("VIRTUAL_ENV", "/tmp/project"),
     ];
@@ -333,7 +333,7 @@ fn test_plain_mode_names_the_remote_status_instead_of_an_icon() {
     for (field, word) in [("auth_failed", "auth-failed"), ("fetch_failed", "offline")] {
         let data = DATA.replace(&format!("\"{field}\":false"), &format!("\"{field}\":true"));
         let render_data = |plain: &str| {
-            let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+            let output = common::slick_command()
                 .args(["prompt", "-k", "main", "-r", "0", "-d", &data])
                 .env_clear()
                 .env("SLICK_PROMPT_PLAIN", plain)
@@ -367,7 +367,7 @@ fn test_plain_mode_replaces_icon_font_prompt_symbols() {
         "{prompt:?}"
     );
 
-    let command_mode = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let command_mode = common::slick_command()
         .args(["prompt", "-k", "vicmd", "-r", "0", "-d", DATA])
         .env_clear()
         .envs(plain)
@@ -394,7 +394,7 @@ fn test_plain_mode_replaces_icon_font_arrows_wherever_the_data_came_from() {
     // The markers arrive already built by `slick precmd`, here with glyphs.
     let data = DATA.replace("⇣2", "\u{f175}2\",\"\u{f176}1");
     let render_data = |plain: &str| {
-        let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+        let output = common::slick_command()
             .args(["prompt", "-k", "main", "-r", "0", "-d", &data])
             .env_clear()
             .env("SLICK_PROMPT_PLAIN", plain)

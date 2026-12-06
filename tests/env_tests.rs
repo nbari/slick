@@ -5,6 +5,19 @@
 
 use slick::get_env;
 
+/// Whether the shell running the tests exports a slick setting. The settings
+/// are read once per process, so a test of the built-in defaults cannot
+/// override them and is skipped; the rendered defaults are still checked by
+/// `tests/theme_tests.rs`, which starts slick with a clean environment.
+fn settings_are_inherited() -> bool {
+    let inherited =
+        std::env::vars_os().any(|(name, _)| name.to_string_lossy().starts_with("SLICK_PROMPT_"));
+    if inherited {
+        eprintln!("skipped: SLICK_PROMPT_* is set in this environment");
+    }
+    inherited
+}
+
 const ALL_ENV_VARS: &[&str] = &[
     "SLICK_PROMPT_AGENT_COLOR",
     "SLICK_PROMPT_AGENT_SYMBOL",
@@ -31,6 +44,9 @@ const ALL_ENV_VARS: &[&str] = &[
     "SLICK_PROMPT_GIT_REMOTE_AHEAD",
     "SLICK_PROMPT_GIT_REMOTE_BEHIND",
     "SLICK_PROMPT_GIT_STAGED_COLOR",
+    "SLICK_PROMPT_GIT_STASH_COLOR",
+    "SLICK_PROMPT_GIT_STASH_SYMBOL",
+    "SLICK_PROMPT_EXIT_CODE",
     "SLICK_PROMPT_GIT_STATUS_COLOR",
     "SLICK_PROMPT_GIT_UNAME_COLOR",
     "SLICK_PROMPT_ANSIBLE_COLOR",
@@ -133,6 +149,9 @@ fn test_get_env_cursor_shape_is_supported() {
 
 #[test]
 fn test_get_env_special_chars() {
+    if settings_are_inherited() {
+        return;
+    }
     let nbsp = get_env("SLICK_PROMPT_NON_BREAKING_SPACE");
     assert_eq!(nbsp.chars().count(), 1);
 
@@ -157,6 +176,9 @@ fn test_get_env_special_chars() {
 
 #[test]
 fn test_all_env_vars_have_defaults() {
+    if settings_are_inherited() {
+        return;
+    }
     for var in ALL_ENV_VARS {
         let value = get_env(var);
         assert_ne!(value, "??", "{var} should resolve to a known default");

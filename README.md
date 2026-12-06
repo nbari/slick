@@ -6,6 +6,12 @@
 
 [![example](https://img.youtube.com/vi/ZFQ2bykpm6s/0.jpg)](https://www.youtube.com/watch?v=ZFQ2bykpm6s)
 
+The default look, on a dark background with a Nerd Font (Monoid Nerd Font here):
+
+![slick prompt examples: git status, Kubernetes, AWS, Python, Ansible, DevPod, a coding agent, a failed command and an authentication failure](.github/screenshots/prompt.png)
+
+Run `just preview` to see every marker and symbol in your own terminal.
+
 ## How to use
 
 Install:
@@ -198,7 +204,7 @@ export SLICK_PROMPT_NON_BREAKING_SPACE=$' ' # Non-breaking space character (def
 export SLICK_PROMPT_CURSOR_SHAPE=dynamic       # Block in command/visual mode, bar otherwise
 export SLICK_PROMPT_TRANSIENT=1                # Compact previous prompt in scrollback (0=disable)
 export SLICK_PROMPT_THEME=                     # classic = previous 256-color defaults and plain Unicode symbols
-export SLICK_PROMPT_K8S_FULL_CONTEXT=0         # Show the whole Kubernetes context name (1) instead of the shortened one
+export SLICK_PROMPT_K8S_FULL_CONTEXT=0         # Show the Kubernetes context name unshortened (1)
 export SLICK_PROMPT_SHORT_CONTEXT=0            # Shorten context markers like (󰸏 prod) -> (󰸏)
 export SLICK_PROMPT_SHORT_PATH=0               # Compact path like ~/p/r/slick (1=short, 0=full %~)
 export SLICK_PROMPT_SHORT_TIMESTAMP=0          # Show only time in transient prompt (1=HH:MM:SS, 0=ISO8601)
@@ -217,6 +223,8 @@ export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'  # Default; set to "" to disable
 export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'  # Toolbx marker symbol
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'          # DevPod marker symbol
 export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'    # Shown before the elapsed time ("" = none)
+export SLICK_PROMPT_GIT_STASH_SYMBOL=$'\uf51e'       # Shown before the number of stashes ("" = no count)
+export SLICK_PROMPT_EXIT_CODE=1                      # Show a failed command's exit status before the symbol (0 = off)
 export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'   # AWS marker symbol ("" = text form)
 export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'   # Kubernetes marker symbol ("" = text form)
 export SLICK_PROMPT_ANSIBLE_SYMBOL=$'\U000F109A' # Ansible marker symbol ("" = text form)
@@ -251,6 +259,7 @@ export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR='#E5484D' # main/master branch color
 export SLICK_PROMPT_GIT_ACTION_COLOR='#EED49F' # Git action (merge, rebase) color
 export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6' # Modified files color
 export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4' # Staged files color
+export SLICK_PROMPT_GIT_STASH_COLOR='#F5A97F'  # Stash count color
 export SLICK_PROMPT_GIT_REMOTE_COLOR='#8BD5CA' # Remote status color
 export SLICK_PROMPT_GIT_UNAME_COLOR='#7C8597'  # Git username color
 export SLICK_PROMPT_GIT_AUTH_COLOR='#FF6B6B'   # Git auth failed color
@@ -315,6 +324,8 @@ export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"
 export SLICK_PROMPT_GIT_REMOTE_AHEAD="⇡"
 export SLICK_PROMPT_GIT_REMOTE_BEHIND="⇣"
 export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=""
+export SLICK_PROMPT_GIT_STASH_SYMBOL=""   # the classic theme shows no stash count
+export SLICK_PROMPT_EXIT_CODE=0          # nor the exit status
 
 # No truecolor or a light theme: 256-color codes
 export SLICK_PROMPT_AGENT_COLOR=7
@@ -384,7 +395,7 @@ See more examples in [envrc](envrc).
 
 ## Prompt Preview
 
-Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, a failed command, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
+Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, a stash count, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
 
 ```bash
 just preview
@@ -507,13 +518,15 @@ The marker shows the current context, the one `kubectl config current-context` p
 | `uk-dev-01-api.example.ts.net` | `(󱃾 uk-dev-01-api)` |
 | `arn:aws:eks:eu-central-1:123456789012:cluster/prod` | `(󱃾 prod)` |
 
+Slick scans the file for that one key and does not parse it, so it agrees with `kubectl` for kubeconfigs in the usual layout (block-style YAML as `kubectl` writes it, or JSON) and deliberately gives up on the rest: flow-style or indented YAML, anchors, a value with escapes, a file over 1 MiB, or an entry that is not a readable regular file. In those cases, and where `kubectl` itself would fail, the marker shows the file name and never a guessed context. At most 32 `KUBECONFIG` entries are read, and a name is shown without control or invisible formatting characters, up to 64 characters.
+
 When no listed file sets a context (or none can be read), the marker falls back to the file name of the first entry, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(󱃾 dev-cluster)`. If that cannot be resolved either, it shows `(󱃾)`.
 
 Configure the Kubernetes marker:
 ```bash
 export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'        # Default; "" gives the text form (k8s dev-cluster)
 export SLICK_PROMPT_K8S_COLOR='#5B8DEF'   # Default
-export SLICK_PROMPT_K8S_FULL_CONTEXT=0    # Default; 1 shows the whole context name
+export SLICK_PROMPT_K8S_FULL_CONTEXT=0    # Default; 1 shows the name unshortened (up to 64 characters)
 ```
 
 ## Python Environment Detection
@@ -582,6 +595,7 @@ Symbols made of icon-font glyphs (Nerd Font private-use characters, which is wha
 | Coding agent (the default `🤖` is an emoji and is kept) | `(claude)` |
 | Git branch symbol | omitted |
 | Git auth failed / remote unreachable | `auth-failed` / `offline` |
+| Git stash count | `stash:2` |
 | Ahead / behind arrows | the built-in `⇡` / `⇣` |
 | Prompt symbol, root symbol, vi command mode symbol | `$`, `#`, `>` |
 | Elapsed-time symbol | omitted |

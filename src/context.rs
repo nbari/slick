@@ -2,6 +2,7 @@ use crate::{get_env, get_env_var, get_env_var_or};
 use std::{
     fs,
     io::Read as _,
+    os::unix::fs::OpenOptionsExt as _,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -320,7 +321,10 @@ pub fn readable_symbol<'a>(symbol: &'a str, fallback: &'a str) -> &'a str {
 #[must_use]
 pub fn readable_remote_marker(marker: &str, ahead: &str, behind: &str, text: bool) -> String {
     if text {
-        for (symbol, arrow) in [(behind, "\u{21e3}"), (ahead, "\u{21e1}")] {
+        // The longer symbol first: one may be a prefix of the other.
+        let mut symbols = [(behind, "\u{21e3}"), (ahead, "\u{21e1}")];
+        symbols.sort_by_key(|(symbol, _)| std::cmp::Reverse(symbol.len()));
+        for (symbol, arrow) in symbols {
             // The rest must be the count, so that one symbol being a prefix
             // of the other cannot select the wrong arrow.
             if has_private_use(symbol)
@@ -406,53 +410,137 @@ fn get_aws_label() -> Option<String> {
     )
 }
 
-/// Kubeconfig files larger than this are not read for their context.
+/// A kubeconfig larger than this is not searched for its context.
 const KUBECONFIG_MAX_BYTES: u64 = 1024 * 1024;
+/// At most this many `KUBECONFIG` entries are opened for one prompt.
+const KUBECONFIG_MAX_FILES: usize = 32;
 /// Longest context name shown, in characters.
 const K8S_CONTEXT_MAX_LEN: usize = 64;
 
-/// The `current-context` of a kubeconfig document, YAML or JSON.
+/// The value of a YAML scalar on one line, or `None` when it is empty, null
+/// or uses a form this scan does not decode (an escape in double quotes).
+fn yaml_scalar(raw: &str) -> Option<&str> {
+    let raw = raw.trim();
+    let value = match raw.as_bytes() {
+        [b'"', ..] => raw
+            .get(1..)?
+            .split('"')
+            .next()
+            .filter(|value| !value.contains('\\'))?,
+        [b'\'', ..] => raw.get(1..)?.split('\'').next()?,
+        [b'#', ..] => return None,
+        // An unquoted scalar ends where a comment starts.
+        _ => raw.split(" #").next()?.split("\t#").next()?.trim_end(),
+    };
+    (!value.is_empty() && !matches!(value, "null" | "Null" | "NULL" | "~")).then_some(value)
+}
+
+/// The `current-context` of a JSON kubeconfig: the first such key with a
+/// plain string value.
+fn parse_json_current_context(document: &str) -> Option<String> {
+    let (_, rest) = document.split_once("\"current-context\"")?;
+    let rest = rest.trim_start().strip_prefix(':')?;
+    let (value, _) = rest.trim_start().strip_prefix('"')?.split_once('"')?;
+    (!value.is_empty() && !value.contains('\\')).then(|| value.to_string())
+}
+
+/// The `current-context` of a kubeconfig document.
 ///
-/// Only the top-level key is looked for, with a line scan: the prompt needs
-/// one value and must stay fast, so the file is not parsed as YAML.
+/// The prompt needs one value and must stay fast, so the file is scanned and
+/// not parsed: in YAML only a `current-context:` key that starts a line is
+/// read (the last one, as YAML keeps the last duplicate), in JSON the first
+/// `"current-context"` key. Rarer YAML forms (flow style, an indented top
+/// level, anchors, several documents) yield `None`, and the caller then shows
+/// the file name.
 fn parse_current_context(kubeconfig: &str) -> Option<String> {
-    kubeconfig.lines().find_map(|line| {
-        let value = line
-            .strip_prefix("current-context:")
-            .or_else(|| line.trim_start().strip_prefix("\"current-context\":"))?
-            .trim()
-            .trim_end_matches(',')
-            .trim_end();
-        let value = match value.as_bytes() {
-            [quote @ (b'"' | b'\''), ..] => {
-                let quote = char::from(*quote);
-                value.get(1..)?.split(quote).next()?
-            }
-            // An unquoted YAML scalar ends where a comment starts.
-            _ => value.split(" #").next()?.trim_end(),
-        };
-        (!value.is_empty()).then(|| value.to_string())
-    })
-}
-
-/// The context `kubectl` would use: the first `current-context` set by a file
-/// listed in `KUBECONFIG`. Missing, unreadable and oversized files are skipped.
-fn current_k8s_context(kubeconfig: &str) -> Option<String> {
-    kubeconfig
-        .split(':')
-        .filter(|path| !path.trim().is_empty())
-        .find_map(|path| {
-            let file = fs::File::open(path.trim()).ok()?;
-            let mut content = String::new();
-            file.take(KUBECONFIG_MAX_BYTES)
-                .read_to_string(&mut content)
-                .ok()?;
-            parse_current_context(&content)
+    let document = kubeconfig.trim_start_matches('\u{feff}');
+    if document.trim_start().starts_with('{') {
+        return parse_json_current_context(document);
+    }
+    let raw = document
+        .lines()
+        .filter_map(|line| {
+            [
+                "current-context:",
+                "\"current-context\":",
+                "'current-context':",
+            ]
+            .iter()
+            .find_map(|key| line.strip_prefix(key))
+            .filter(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
         })
+        .next_back()?;
+    yaml_scalar(raw).map(str::to_string)
 }
 
-/// A context name fit for the prompt: without control characters, at most
-/// `K8S_CONTEXT_MAX_LEN` characters, and shortened unless `full` is set.
+/// What one `KUBECONFIG` entry says about the current context.
+enum KubeconfigContext {
+    /// The file sets this context.
+    Found(String),
+    /// The file is missing or sets no context: the next entry decides.
+    Absent,
+    /// The file could not be read as a kubeconfig (not a regular file, no
+    /// permission, too large): `kubectl` would fail, so no later entry is used.
+    Unknown,
+}
+
+/// Opens `path` only if it is a regular file, without ever blocking: a FIFO
+/// or a device named in `KUBECONFIG` must not hang the prompt.
+fn open_regular_file(path: &Path) -> std::io::Result<fs::File> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true).custom_flags(libc::O_NONBLOCK);
+    let file = options.open(path)?;
+    if file.metadata()?.is_file() {
+        Ok(file)
+    } else {
+        Err(std::io::ErrorKind::InvalidInput.into())
+    }
+}
+
+fn kubeconfig_context(path: &str) -> KubeconfigContext {
+    let file = match open_regular_file(Path::new(path)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return KubeconfigContext::Absent;
+        }
+        Err(_) => return KubeconfigContext::Unknown,
+    };
+    // One byte past the limit tells a file of exactly the limit from a larger
+    // one, which is never searched: its end, and so the last key, is unseen.
+    let mut content = Vec::new();
+    let read = file
+        .take(KUBECONFIG_MAX_BYTES.saturating_add(1))
+        .read_to_end(&mut content);
+    let too_large = u64::try_from(content.len()).map_or(true, |len| len > KUBECONFIG_MAX_BYTES);
+    if read.is_err() || too_large {
+        return KubeconfigContext::Unknown;
+    }
+    parse_current_context(&String::from_utf8_lossy(&content))
+        .map_or(KubeconfigContext::Absent, KubeconfigContext::Found)
+}
+
+/// The context `kubectl` would use for `KUBECONFIG`: the first
+/// `current-context` set by a listed file. Missing files and empty entries
+/// are skipped, as `kubectl` does; an entry that cannot be read ends the
+/// search without a context.
+fn current_k8s_context(kubeconfig: &str) -> Option<String> {
+    for path in kubeconfig
+        .split(':')
+        .filter(|path| !path.is_empty())
+        .take(KUBECONFIG_MAX_FILES)
+    {
+        match kubeconfig_context(path) {
+            KubeconfigContext::Found(context) => return Some(context),
+            KubeconfigContext::Absent => {}
+            KubeconfigContext::Unknown => return None,
+        }
+    }
+    None
+}
+
+/// A context name fit for the prompt: without control, bidirectional
+/// formatting or private-use characters, at most `K8S_CONTEXT_MAX_LEN`
+/// characters, and shortened unless `full` is set.
 ///
 /// Shortening keeps the cluster name of an EKS ARN
 /// (`arn:aws:eks:region:account:cluster/name`) and otherwise cuts at the
@@ -473,7 +561,14 @@ fn display_k8s_context(context: &str, full: bool) -> Option<String> {
     };
     let name: String = shortened
         .chars()
-        .filter(|character| !character.is_control())
+        .filter(|character| {
+            !character.is_control()
+                && !matches!(
+                    character,
+                    '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+                )
+                && !has_private_use(character.encode_utf8(&mut [0; 4]))
+        })
         .take(K8S_CONTEXT_MAX_LEN)
         .collect();
     let name = name.trim();
@@ -640,7 +735,7 @@ mod tests {
     #![allow(clippy::expect_used)]
 
     use super::{
-        K8S_CONTEXT_MAX_LEN, display_k8s_context, format_context_marker,
+        K8S_CONTEXT_MAX_LEN, KUBECONFIG_MAX_BYTES, display_k8s_context, format_context_marker,
         get_aws_label_from_env_vars, get_devpod_name_from_env_vars, get_k8s_label_from_kubeconfig,
         get_toolbox_name_from_paths, parse_current_context, parse_pyenv_name, parse_toolbox_name,
         parse_virtual_env_name, strip_pipenv_hash_suffix,
@@ -877,6 +972,11 @@ mod tests {
             readable_remote_marker("\u{f176}3", ahead, behind, false),
             "\u{f176}3"
         );
+        // A symbol that ends in a digit: the longer symbol is tried first.
+        assert_eq!(
+            readable_remote_marker("\u{f176}12", "\u{f176}1", "\u{f176}", true),
+            "\u{21e1}2"
+        );
         // One symbol may be a prefix of the other.
         let (long, short) = ("\u{f176}\u{f177}", "\u{f176}");
         assert_eq!(
@@ -1053,6 +1153,27 @@ mod tests {
                 "{\n  \"current-context\": \"json-ctx\",\n  \"kind\": \"Config\"\n}",
                 Some("json-ctx"),
             ),
+            ("\u{feff}current-context: bom\n", Some("bom")),
+            ("\"current-context\": quoted-key\n", Some("quoted-key")),
+            ("current-context: dev\t# tab comment\n", Some("dev")),
+            // The last duplicate wins, as in YAML.
+            (
+                "current-context: dev\ncurrent-context: prod\n",
+                Some("prod"),
+            ),
+            ("current-context: dev\ncurrent-context: null\n", None),
+            (
+                "{\"kind\":\"Config\",\"current-context\":\"one-line\"}",
+                Some("one-line"),
+            ),
+            // Null, a comment, or a form the scan does not decode.
+            ("current-context: null\n", None),
+            ("current-context: ~\n", None),
+            ("current-context: # absent\n", None),
+            ("current-context: \"a\\\"b\"\n", None),
+            ("current-context:dev\n", None),
+            ("data: |\n  \"current-context\": inside-a-block\n", None),
+            ("{\"current-context\": null}", None),
             // Unset, empty, or only present as a nested key or a longer one.
             ("kind: Config\n", None),
             ("current-context: \"\"\n", None),
@@ -1092,6 +1213,8 @@ mod tests {
             ("admin@fi-prod-01", false, Some("admin@fi-prod-01")),
             (".hidden", false, Some(".hidden")),
             ("a\u{1b}[31mb\u{7}", false, Some("a[31mb")),
+            ("dev\u{202e}drop\u{202c}", false, Some("devdrop")),
+            ("dev\u{e000}\u{f10fe}", false, Some("dev")),
             ("\u{1b}", false, None),
         ] {
             assert_eq!(
@@ -1133,6 +1256,73 @@ mod tests {
         assert_eq!(
             get_k8s_label_from_kubeconfig(&format!("{without}:{missing}"), false),
             Some("k8s no-context".to_string())
+        );
+    }
+
+    #[test]
+    fn test_get_k8s_label_does_not_guess_when_a_file_cannot_be_read() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let prod = path("prod");
+        fs::write(&prod, "current-context: prod\n").expect("write kubeconfig");
+
+        // Larger than the limit: its end is unseen, so neither a context from
+        // its start nor one from a later file is shown.
+        let large = path("large");
+        let padding = "#".repeat(usize::try_from(KUBECONFIG_MAX_BYTES).expect("fits"));
+        fs::write(&large, format!("current-context: dev\n{padding}\n")).expect("write large");
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&format!("{large}:{prod}"), false),
+            Some("k8s large".to_string())
+        );
+
+        // A directory is not a kubeconfig; kubectl fails on it too.
+        let directory = path("directory");
+        fs::create_dir(&directory).expect("create dir");
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&format!("{directory}:{prod}"), false),
+            Some("k8s directory".to_string())
+        );
+
+        // Invalid UTF-8 elsewhere in the file does not hide the context.
+        let binary = path("binary");
+        fs::write(&binary, b"note: \xff\xfe\ncurrent-context: dev\n").expect("write binary");
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&binary, false),
+            Some("k8s dev".to_string())
+        );
+
+        // Entries are used as written: a trailing space names another file.
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&format!("{prod} :{binary}"), false),
+            Some("k8s dev".to_string())
+        );
+    }
+
+    #[test]
+    fn test_get_k8s_label_does_not_block_on_a_fifo() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let fifo = dir.path().join("fifo");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .expect("run mkfifo");
+        assert!(made.success());
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&fifo, &link).expect("symlink");
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let labels = [&fifo, &link]
+                .map(|path| get_k8s_label_from_kubeconfig(&path.to_string_lossy(), false));
+            let _ = sender.send(labels);
+        });
+        let labels = receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("reading a FIFO named in KUBECONFIG must not block");
+        assert_eq!(
+            labels,
+            [Some("k8s fifo".to_string()), Some("k8s link".to_string())]
         );
     }
 

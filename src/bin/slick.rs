@@ -34,12 +34,15 @@ The default values are:
     SLICK_PROMPT_GIT_REMOTE_AHEAD=
     SLICK_PROMPT_GIT_REMOTE_BEHIND=
     SLICK_PROMPT_GIT_STAGED_COLOR=#CDD6F4
+    SLICK_PROMPT_GIT_STASH_COLOR=#F5A97F
+    SLICK_PROMPT_GIT_STASH_SYMBOL= (shown before the number of stashes; set to "" to hide the count)
+    SLICK_PROMPT_EXIT_CODE=1 (shows the exit status of a failed command before the prompt symbol; 0 to disable)
     SLICK_PROMPT_GIT_STATUS_COLOR=#C6A0F6
     SLICK_PROMPT_ANSIBLE_COLOR=#FF5F5F
     SLICK_PROMPT_ANSIBLE_SYMBOL=󱂚 (set to "" for the text form: (ansible))
     SLICK_PROMPT_K8S_COLOR=#5B8DEF
     SLICK_PROMPT_K8S_SYMBOL=󱃾 (set to "" for the text form: (k8s dev-cluster))
-    SLICK_PROMPT_K8S_FULL_CONTEXT=0 (if set to 1 shows the whole context name instead of the shortened one)
+    SLICK_PROMPT_K8S_FULL_CONTEXT=0 (if set to 1 shows the context name unshortened, up to 64 characters)
     SLICK_PROMPT_GIT_UNAME_COLOR=#7C8597
     SLICK_PROMPT_NON_BREAKING_SPACE="\u{a0}"
     SLICK_PROMPT_PATH_COLOR=#7DBFE8

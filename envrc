@@ -124,7 +124,7 @@ export SLICK_PROMPT_ROOT_SYMBOL="#"
 
 # Kubernetes context name
 # Default: 0 (shortened: cut at the first dot; an EKS ARN shows its cluster name)
-# Set to 1 to show the whole context name
+# Set to 1 to show the name unshortened (at most 64 characters)
 #export SLICK_PROMPT_K8S_FULL_CONTEXT=0
 
 # Ansible marker symbol (shown when any ANSIBLE_* variable is set)
@@ -209,6 +209,10 @@ export SLICK_PROMPT_SSH_COLOR='#7C8597'
 # Default: #EED49F (soft yellow)
 export SLICK_PROMPT_TIME_ELAPSED_COLOR='#EED49F'
 
+# Exit status of a failed command, shown before the prompt symbol: 130 $
+# Default: 1 (shown); set to 0 to only color the symbol
+#export SLICK_PROMPT_EXIT_CODE=1
+
 # Command execution time symbol, shown before the duration
 # Default:  (Nerd Font glyph U+F520); set to "" to disable
 #export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'
@@ -250,6 +254,12 @@ export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6'
 # Git staged files color
 # Default: #CDD6F4 (near white)
 export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4'
+
+# Git stash count, shown as <symbol><number> when the repository has stashes
+# Default color: #F5A97F (peach)
+# Default symbol:  (Nerd Font glyph U+F51E); set to "" to hide the count
+#export SLICK_PROMPT_GIT_STASH_COLOR='#F5A97F'
+#export SLICK_PROMPT_GIT_STASH_SYMBOL=$'\uf51e'
 
 # Git remote status color (ahead/behind)
 # Default: #8BD5CA (teal)

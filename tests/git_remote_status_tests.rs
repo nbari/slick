@@ -10,15 +10,11 @@
 mod common;
 
 use slick::git::{self, FetchStatus};
-use std::{fs, process::Command};
+use std::fs;
 use tempfile::TempDir;
 
-fn slick_binary() -> String {
-    env!("CARGO_BIN_EXE_slick").to_string()
-}
-
 fn render_prompt(data: &str, envs: &[(&str, &str)]) -> String {
-    let mut command = Command::new(slick_binary());
+    let mut command = common::slick_command();
     command
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0");

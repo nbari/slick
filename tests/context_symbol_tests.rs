@@ -1,10 +1,10 @@
 //! Every context marker has a `<ITEM>_COLOR` and `<ITEM>_SYMBOL` pair.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::process::Command;
+mod common;
 
 fn render(envs: &[(&str, &str)]) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    let mut command = common::slick_command();
     command
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env_clear()
@@ -52,7 +52,10 @@ fn test_aws_marker_without_a_symbol_keeps_the_text_form() {
 
 #[test]
 fn test_k8s_marker_uses_the_default_symbol() {
-    let kubeconfig = [("KUBECONFIG", "/tmp/dev-cluster:/tmp/prod-cluster")];
+    let kubeconfig = [(
+        "KUBECONFIG",
+        "/nonexistent/dev-cluster:/nonexistent/prod-cluster",
+    )];
     assert!(render(&kubeconfig).contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
     assert!(render(&[("KUBECONFIG", "/")]).contains("%F{#5B8DEF}(󱃾) "));
 
@@ -64,7 +67,7 @@ fn test_k8s_marker_uses_the_default_symbol() {
 #[test]
 fn test_k8s_marker_symbol_and_color_are_configurable() {
     let prompt = render(&[
-        ("KUBECONFIG", "/tmp/dev-cluster"),
+        ("KUBECONFIG", "/nonexistent/dev-cluster"),
         ("SLICK_PROMPT_K8S_SYMBOL", "☸"),
         ("SLICK_PROMPT_K8S_COLOR", "33"),
     ]);
@@ -74,7 +77,7 @@ fn test_k8s_marker_symbol_and_color_are_configurable() {
 #[test]
 fn test_k8s_marker_without_a_symbol_keeps_the_text_form() {
     let text = [
-        ("KUBECONFIG", "/tmp/dev-cluster"),
+        ("KUBECONFIG", "/nonexistent/dev-cluster"),
         ("SLICK_PROMPT_K8S_SYMBOL", ""),
     ];
     assert!(render(&text).contains("%F{#5B8DEF}(k8s dev-cluster) "));
@@ -116,7 +119,7 @@ fn test_ansible_marker_symbol_and_color_are_configurable() {
 #[test]
 fn test_ansible_marker_sits_between_k8s_and_python() {
     let prompt = render(&[
-        ("KUBECONFIG", "/tmp/dev"),
+        ("KUBECONFIG", "/nonexistent/dev"),
         ("ANSIBLE_REMOTE_USER", "devops"),
         ("VIRTUAL_ENV", "/tmp/venvs/project"),
     ]);
@@ -168,7 +171,7 @@ fn test_marker_names_are_escaped_next_to_symbols() {
 
 #[test]
 fn test_every_context_marker_documents_a_color_and_symbol_pair() {
-    let help = Command::new(env!("CARGO_BIN_EXE_slick"))
+    let help = common::slick_command()
         .args(["prompt", "--help"])
         .output()
         .expect("slick prompt --help should run");

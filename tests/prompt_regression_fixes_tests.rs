@@ -3,6 +3,8 @@
 #![allow(clippy::expect_used)]
 #![allow(clippy::panic)]
 
+mod common;
+
 use std::{
     fs,
     path::Path,
@@ -10,7 +12,7 @@ use std::{
 };
 
 fn prompt_command(data: &str, keymap: &str, last_return_code: &str) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    let mut command = common::slick_command();
     command
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0");
@@ -115,6 +117,7 @@ fn test_vicmd_color_uses_keymap_when_symbols_are_identical() {
             ("SLICK_PROMPT_SYMBOL_COLOR", "101"),
             ("SLICK_PROMPT_VICMD_COLOR", "102"),
             ("SLICK_PROMPT_ERROR_COLOR", "103"),
+            ("SLICK_PROMPT_EXIT_CODE", "0"),
         ]);
 
         let stdout = successful_stdout(&mut command);

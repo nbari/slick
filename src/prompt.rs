@@ -28,6 +28,7 @@ struct Prompt {
     u_name: String,
     auth_failed: bool,
     fetch_failed: bool,
+    stash: usize,
 }
 
 const INTERNAL_DOLLAR_PSVAR_ENV: &str = "_SLICK_PROMPT_PSVAR_DOLLAR";
@@ -279,6 +280,19 @@ fn prompt_symbol(keymap: &str, last_return_code: &str, is_root_user: bool) -> (S
     (symbol.to_string(), color.to_string())
 }
 
+/// The exit status to show before the prompt symbol: the number of a failed
+/// command, or `None` after a success, for anything that is not a status, or
+/// when `SLICK_PROMPT_EXIT_CODE` is not 1.
+fn failed_exit_code(last_return_code: &str) -> Option<u32> {
+    if get_env("SLICK_PROMPT_EXIT_CODE") != "1" {
+        return None;
+    }
+    last_return_code
+        .parse::<u32>()
+        .ok()
+        .filter(|code| *code != 0)
+}
+
 fn elapsed_from_timestamp(matches: &ArgMatches) -> u64 {
     let epochtime = matches
         .get_one("time")
@@ -386,6 +400,18 @@ fn append_git_metadata(
             prompt,
             "%F{{{}}}[staged] ",
             get_env("SLICK_PROMPT_GIT_STAGED_COLOR"),
+        );
+    }
+
+    // An empty symbol turns the stash count off.
+    let stash_symbol = get_env("SLICK_PROMPT_GIT_STASH_SYMBOL");
+    if deserialized.stash > 0 && !stash_symbol.is_empty() {
+        let _ = write!(
+            prompt,
+            "%F{{{}}}{}{} ",
+            get_env("SLICK_PROMPT_GIT_STASH_COLOR"),
+            readable_symbol(stash_symbol, "stash:"),
+            deserialized.stash
         );
     }
 
@@ -665,6 +691,15 @@ pub fn display(matches: &ArgMatches) {
     let plain = plain_mode_enabled(get_env("SLICK_PROMPT_PLAIN"), get_agent_name().is_some());
     use_text_symbols(plain);
     let (symbol, prompt_symbol_color) = prompt_symbol(&keymap, &last_return_code, is_root_user);
+    // Shown on the full prompt only: a transient prompt is a finished line.
+    // In vi command mode the symbol has its own color; the status keeps the
+    // error color.
+    let error_color = get_env("SLICK_PROMPT_ERROR_COLOR");
+    let full_symbol = match failed_exit_code(&last_return_code) {
+        Some(code) if prompt_symbol_color == error_color => format!("{code} {symbol}"),
+        Some(code) => format!("%F{{{error_color}}}{code} %F{{{prompt_symbol_color}}}{symbol}"),
+        None => symbol.clone(),
+    };
 
     if plain {
         // Same content as the full prompt; the transient form is not used.
@@ -672,7 +707,7 @@ pub fn display(matches: &ArgMatches) {
             &deserialized,
             is_root_user,
             is_remote_user,
-            &symbol,
+            &full_symbol,
             &prompt_symbol_color,
             parse_time_elapsed(matches),
             &keymap,
@@ -706,7 +741,7 @@ pub fn display(matches: &ArgMatches) {
             &deserialized,
             is_root_user,
             is_remote_user,
-            &symbol,
+            &full_symbol,
             &prompt_symbol_color,
             parse_time_elapsed(matches),
             &keymap,
@@ -865,6 +900,9 @@ mod tests {
 
     #[test]
     fn test_append_branch_uses_separate_symbol_color() {
+        if crate::settings_are_inherited() {
+            return;
+        }
         let mut prompt = String::new();
         append_branch(&mut prompt, "main", PromptLiteralEncoding::Backslash);
         assert_eq!(prompt, "%F{#A6DA95} %F{#E5484D}main");

@@ -2,21 +2,28 @@
 
 #![allow(clippy::expect_used)]
 
-use std::process::Command;
+mod common;
 
 const DATA: &str = r#"{"action":"","branch":"main","remote":["⇣2"],"staged":false,"status":"M 1","u_name":"nbari","auth_failed":true,"fetch_failed":false}"#;
 
 fn render_with(args: &[&str], envs: &[(&str, &str)]) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    let mut all = vec!["-k", "main", "-r", "0", "-d", DATA];
+    all.extend_from_slice(args);
+    render_prompt(&all, envs)
+}
+
+/// Renders `slick prompt` with exactly `args`.
+fn render_prompt(args: &[&str], envs: &[(&str, &str)]) -> String {
+    let mut command = common::slick_command();
     command
-        .args(["prompt", "-k", "main", "-r", "0", "-d", DATA])
+        .arg("prompt")
         .args(args)
         .env_clear()
         .env("SLICK_PROMPT_PLAIN", "0")
         .env("SLICK_TEST_TOOLBOXENV_PATH", "/nonexistent/toolboxenv")
         .env("SLICK_TEST_CONTAINERENV_PATH", "/nonexistent/containerenv")
         .env("AWS_PROFILE", "prod")
-        .env("KUBECONFIG", "/tmp/dev")
+        .env("KUBECONFIG", "/nonexistent/dev")
         .env("ANSIBLE_REMOTE_USER", "devops")
         .env("VIRTUAL_ENV", "/tmp/project");
     for (key, value) in envs {
@@ -98,4 +105,83 @@ fn test_elapsed_time_symbol_follows_theme_setting_and_plain_mode() {
     // Fast commands show neither the symbol nor a duration.
     let fast = render_with(&["-e", "1"], &[]);
     assert!(!fast.contains('\u{f520}'), "{fast:?}");
+}
+
+const STASHED: &str = r#"{"branch":"develop","stash":2}"#;
+
+#[test]
+fn test_stash_count_follows_theme_setting_and_plain_mode() {
+    let stashed = ["-k", "main", "-r", "0", "-d", STASHED];
+
+    let modern = render_prompt(&stashed, &[]);
+    assert!(
+        modern.contains("develop %F{#F5A97F}\u{f51e}2\n"),
+        "{modern:?}"
+    );
+
+    // The classic theme renders as 0.27.0 did: no stash count.
+    let classic = render_prompt(&stashed, &[("SLICK_PROMPT_THEME", "classic")]);
+    assert!(classic.contains("%F{3}develop\n"), "{classic:?}");
+
+    let hidden = render_prompt(&stashed, &[("SLICK_PROMPT_GIT_STASH_SYMBOL", "")]);
+    assert!(hidden.contains("develop\n"), "{hidden:?}");
+
+    let custom = render_prompt(
+        &stashed,
+        &[
+            ("SLICK_PROMPT_GIT_STASH_SYMBOL", "S"),
+            ("SLICK_PROMPT_GIT_STASH_COLOR", "6"),
+        ],
+    );
+    assert!(custom.contains("%F{6}S2\n"), "{custom:?}");
+
+    let plain = render_prompt(&stashed, &[("SLICK_PROMPT_PLAIN", "1")]);
+    assert!(plain.contains(" develop stash:2 "), "{plain:?}");
+
+    // Nothing stashed: nothing shown.
+    let none = render_prompt(
+        &[
+            "-k",
+            "main",
+            "-r",
+            "0",
+            "-d",
+            r#"{"branch":"develop","stash":0}"#,
+        ],
+        &[],
+    );
+    assert!(!none.contains('\u{f51e}'), "{none:?}");
+}
+
+#[test]
+fn test_exit_status_of_a_failed_command_is_shown_before_the_symbol() {
+    let failed = ["-k", "main", "-r", "130", "-d", ""];
+
+    let modern = render_prompt(&failed, &[]);
+    assert!(modern.ends_with("\n%F{#FF6B6B}130 $%f\u{a0}"), "{modern:?}");
+
+    let success = render_prompt(&["-k", "main", "-r", "0", "-d", ""], &[]);
+    assert!(success.ends_with("\n%F{#F5BDE6}$%f\u{a0}"), "{success:?}");
+
+    // Off: only the color changes, as in 0.27.0 and the classic theme.
+    let disabled = render_prompt(&failed, &[("SLICK_PROMPT_EXIT_CODE", "0")]);
+    assert!(disabled.ends_with("\n%F{#FF6B6B}$%f\u{a0}"), "{disabled:?}");
+    let classic = render_prompt(&failed, &[("SLICK_PROMPT_THEME", "classic")]);
+    assert!(classic.ends_with("\n%F{196}$%f\u{a0}"), "{classic:?}");
+
+    let plain = render_prompt(&failed, &[("SLICK_PROMPT_PLAIN", "1")]);
+    assert!(plain.ends_with(" 130 $ "), "{plain:?}");
+
+    // Vi command mode colors its symbol; the status stays in the error color.
+    let vicmd = render_prompt(&["-k", "vicmd", "-r", "2", "-d", ""], &[]);
+    assert!(
+        vicmd.contains("\n%F{#EED49F}%F{#FF6B6B}2 %F{#EED49F}"),
+        "{vicmd:?}"
+    );
+
+    // A finished (transient) line and a value that is not a status show none.
+    let transient = render_prompt(&["-k", "main", "-r", "130", "-d", "", "--transient"], &[]);
+    assert!(!transient.contains("130"), "{transient:?}");
+    let invalid = render_prompt(&["-k", "main", "-r", "%F{1}$(id)", "-d", ""], &[]);
+    assert!(invalid.ends_with("\n%F{#FF6B6B}$%f\u{a0}"), "{invalid:?}");
 }

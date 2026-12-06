@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 use git2::{Repository, Signature};
+use std::process::Command;
 use tempfile::TempDir;
 
 pub fn create_test_repo() -> (TempDir, Repository) {
@@ -30,4 +31,56 @@ pub fn create_commit(repo: &Repository, message: &str) {
         repo.commit(Some("HEAD"), &sig, &sig, message, &tree, &[])
             .unwrap();
     }
+}
+
+/// Variables slick reads besides `SLICK_PROMPT_*`: left set in the developer's
+/// shell they would change the rendered prompt.
+const AMBIENT_VARS: [&str; 11] = [
+    "KUBECONFIG",
+    "VIRTUAL_ENV",
+    "VIRTUAL_ENV_PROMPT",
+    "CONDA_DEFAULT_ENV",
+    "PYENV_VERSION",
+    "SSH_CONNECTION",
+    "CLAUDECODE",
+    "AI_AGENT",
+    "XDG_CACHE_HOME",
+    "TOOLBOX_PATH",
+    "container",
+];
+const AMBIENT_PREFIXES: [&str; 7] = [
+    "SLICK_PROMPT_",
+    "SLICK_TEST_",
+    "AWS_",
+    "ANSIBLE_",
+    "DEVPOD",
+    "PIPENV_",
+    "CODEX_",
+];
+
+/// A `slick` command that renders the same in every shell: no setting, context
+/// or coding-agent variable is inherited, and no real Toolbx is detected. A
+/// test sets what it needs with `.env()`.
+pub fn slick_command() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    for (name, _) in std::env::vars_os() {
+        let inherited = name.to_string_lossy();
+        if AMBIENT_VARS.contains(&inherited.as_ref())
+            || AMBIENT_PREFIXES
+                .iter()
+                .any(|prefix| inherited.starts_with(prefix))
+        {
+            command.env_remove(&name);
+        }
+    }
+    command
+        .env(
+            "SLICK_TEST_TOOLBOXENV_PATH",
+            "/nonexistent/slick-toolboxenv",
+        )
+        .env(
+            "SLICK_TEST_CONTAINERENV_PATH",
+            "/nonexistent/slick-containerenv",
+        );
+    command
 }
