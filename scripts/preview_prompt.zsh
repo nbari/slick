@@ -50,7 +50,7 @@ prompt_data() {
   printf '{"action":%s,"auth_failed":%s,"fetch_failed":%s,"branch":%s,"remote":[%s],"staged":%s,"status":%s,"stash":%s,"u_name":""}' \
     "$(json_string "${PREVIEW_ACTION:-}")" "$auth_failed" "$fetch_failed" \
     "$(json_string "${PREVIEW_BRANCH:-$SLICK_PREVIEW_BRANCH}")" "${(j:,:)markers}" \
-    "${PREVIEW_STAGED:-false}" "$(json_string "$SLICK_PREVIEW_STATUS")" \
+    "${PREVIEW_STAGED:-false}" "$(json_string "${PREVIEW_STATUS:-$SLICK_PREVIEW_STATUS}")" \
     "$(( ${PREVIEW_STASH:-0} ))"
 }
 
@@ -290,10 +290,30 @@ show_examples() {
   PREVIEW_ACTION=''
   PREVIEW_STAGED=''
 
+  PREVIEW_STATUS='UU 1 M 2 A 1 D 3 R 1 ?? 4'
+  PREVIEW_DATA=$(prompt_data false false)
+  show_example "Working tree changes (conflict, modified, added, deleted, renamed, untracked)"
+  show_example "Working tree changes (letters style)" \
+    SLICK_PROMPT_GIT_STATUS_STYLE=letters
+  PREVIEW_STATUS=''
+
   PREVIEW_STASH=2
   PREVIEW_DATA=$(prompt_data false false)
   show_example "Stashed changes (2 stashes)"
   PREVIEW_STASH=''
+
+  PREVIEW_STATUS='M 3 ?? 2'
+  PREVIEW_STAGED=true
+  PREVIEW_STASH=1
+  PREVIEW_ELAPSED=75
+  PREVIEW_DATA=$(prompt_data false false "$BEHIND" "$AHEAD")
+  show_example "Git details: local | remote | elapsed time"
+  PREVIEW_DATA=$(prompt_data false false)
+  show_example "Git details: local | elapsed time"
+  PREVIEW_STATUS=''
+  PREVIEW_STAGED=''
+  PREVIEW_STASH=''
+  PREVIEW_ELAPSED=''
 
   PREVIEW_DATA=$(prompt_data false false)
   PREVIEW_RETURN=130
@@ -360,6 +380,23 @@ show_symbols() {
     color=$(setting "${row##*:}")
     # %% keeps a literal percent sign in the symbol from being expanded.
     print -P -- "%F{${color}}${symbol//\%/%%}%f  ${(r:28:)label} SLICK_PROMPT_${${row#*:}%%:*}"
+  done
+  # The signs of the git status, each in its color from the list setting.
+  local -A status_colors
+  local entry default_color=$(setting GIT_STATUS_COLOR)
+  # Read as the binary reads it: name=color entries, names trimmed and
+  # compared without case, values trimmed, the first entry of a name wins.
+  local name
+  for entry in ${(s:,:)$(setting GIT_STATUS_COLORS)}; do
+    [[ $entry == *=* ]] || continue
+    name=${(L)${${entry%%=*}##[[:space:]]#}%%[[:space:]]#}
+    (( ${+status_colors[$name]} )) && continue
+    status_colors[$name]=${${${entry#*=}##[[:space:]]#}%%[[:space:]]#}
+  done
+  for row in '×:conflict' '~:modified' '+:added' '-:deleted' '»:renamed' '?:untracked'; do
+    label="Git status: ${row#*:}"
+    color=${status_colors[${row#*:}]-$default_color}
+    print -P -- "%F{${color}}${row%%:*}%f  ${(r:28:)label} SLICK_PROMPT_GIT_STATUS_COLORS"
   done
   print
 }

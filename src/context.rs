@@ -264,9 +264,13 @@ pub fn get_agent_name() -> Option<String> {
     )
 }
 
-/// Picks the symbol for `agent` from a `name=symbol,name=symbol` list, falling
+/// Picks the value for `agent` from a `name=value,name=value` list, falling
 /// back to `default_symbol`.
-fn agent_symbol_for<'a>(agent: &str, symbols: &'a str, default_symbol: &'a str) -> &'a str {
+pub(crate) fn agent_symbol_for<'a>(
+    agent: &str,
+    symbols: &'a str,
+    default_symbol: &'a str,
+) -> &'a str {
     symbols
         .split(',')
         .filter_map(|entry| entry.split_once('='))

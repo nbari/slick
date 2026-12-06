@@ -39,7 +39,7 @@ fn render(envs: &[(&str, &str)]) -> String {
 }
 
 const CLASSIC: &str = "%F{7}(☁ prod) %F{7}(⎈ dev) %F{7}(🅰) %F{7}(🐍 project) %F{8}nbari %F{74}%~ %F{2}\u{e0a0} %F{160}main %F{5}[M 1] %F{6}⇣2 %F{red}🔒";
-const MODERN: &str = "%F{#FF9900}(\u{f0e0f} prod) %F{#5B8DEF}(\u{f10fe} dev) %F{#FF5F5F}(\u{f109a}) %F{#FFD43B}(\u{f0320} project) %F{#7C8597}nbari %F{#7DBFE8}%~ %F{#A6DA95}\u{e0a0} %F{#E5484D}main %F{#C6A0F6}[M 1] %F{#8BD5CA}⇣2 %F{#FF6B6B}\u{f456}";
+const MODERN: &str = "%F{#FF9900}(\u{f0e0f} prod) %F{#5B8DEF}(\u{f10fe} dev) %F{#FF5F5F}(\u{f109a}) %F{#FFD43B}(\u{f0320} project) %F{#7C8597}nbari %F{#7DBFE8}%~ %F{#A6DA95}\u{e0a0} %F{#E5484D}main %F{#EED49F}~1 %F{#4A5263}| %F{#8BD5CA}⇣2 %F{#FF6B6B}\u{f456}";
 
 #[test]
 fn test_default_theme_uses_truecolor_and_nerd_font_symbols() {
@@ -161,7 +161,7 @@ fn test_exit_status_of_a_failed_command_is_shown_before_the_symbol() {
     assert!(modern.ends_with("\n%F{#FF6B6B}130 $%f\u{a0}"), "{modern:?}");
 
     let success = render_prompt(&["-k", "main", "-r", "0", "-d", ""], &[]);
-    assert!(success.ends_with("\n%F{#F5BDE6}$%f\u{a0}"), "{success:?}");
+    assert!(success.ends_with("\n%F{5}$%f\u{a0}"), "{success:?}");
 
     // Off: only the color changes, as in 0.27.0 and the classic theme.
     let disabled = render_prompt(&failed, &[("SLICK_PROMPT_EXIT_CODE", "0")]);
@@ -184,4 +184,225 @@ fn test_exit_status_of_a_failed_command_is_shown_before_the_symbol() {
     assert!(!transient.contains("130"), "{transient:?}");
     let invalid = render_prompt(&["-k", "main", "-r", "%F{1}$(id)", "-d", ""], &[]);
     assert!(invalid.ends_with("\n%F{#FF6B6B}$%f\u{a0}"), "{invalid:?}");
+}
+
+const CHANGES: &str =
+    r#"{"branch":"develop","status":"UU 1 AM 1 MM 2 M 1 D 3 R 1 T 1 A 2 ?? 4","staged":true}"#;
+
+#[test]
+fn test_git_status_is_shown_as_colored_signs_by_default() {
+    let changes = ["-k", "main", "-r", "0", "-d", CHANGES];
+
+    // Staged-and-modified files and type changes count as modified.
+    let modern = render_prompt(&changes, &[]);
+    assert!(
+        modern.contains(
+            "develop %F{#FF6B6B}\u{d7}1 %F{#EED49F}~5 %F{#A6DA95}+2 %F{#FF6B6B}-3 %F{#7DBFE8}\u{bb}1 %F{#7C8597}?4 %F{#CDD6F4}staged\n"
+        ),
+        "{modern:?}"
+    );
+
+    // The letters style, the classic theme and plain mode keep the old form.
+    let letters = "[UU 1 AM 1 MM 2 M 1 D 3 R 1 T 1 A 2 ?? 4]";
+    let styled = render_prompt(&changes, &[("SLICK_PROMPT_GIT_STATUS_STYLE", "letters")]);
+    assert!(
+        styled.contains(&format!("%F{{#C6A0F6}}{letters} %F{{#CDD6F4}}[staged]")),
+        "{styled:?}"
+    );
+    let classic = render_prompt(&changes, &[("SLICK_PROMPT_THEME", "classic")]);
+    assert!(
+        classic.contains(&format!("%F{{5}}{letters} ")),
+        "{classic:?}"
+    );
+    let plain = render_prompt(&changes, &[("SLICK_PROMPT_PLAIN", "1")]);
+    assert!(
+        plain.contains(&format!(" develop {letters} [staged] ")),
+        "{plain:?}"
+    );
+
+    // A kind missing from the color list uses the status color.
+    let colors = render_prompt(
+        &["-k", "main", "-r", "0", "-d", r#"{"status":"M 1 ?? 2"}"#],
+        &[
+            ("SLICK_PROMPT_GIT_STATUS_COLORS", "modified=3"),
+            ("SLICK_PROMPT_GIT_STATUS_COLOR", "9"),
+        ],
+    );
+    assert!(colors.contains("%F{3}~1 %F{9}?2\n"), "{colors:?}");
+
+    // A status this version does not know is shown as it is, not dropped.
+    for unknown in [
+        "! 2 M 1",
+        "M one",
+        "M",
+        "ZZ 1",
+        "M 0",
+        "M 18446744073709551615 MM 1",
+    ] {
+        let data = format!(r#"{{"status":"{unknown}"}}"#);
+        let prompt = render_prompt(&["-k", "main", "-r", "0", "-d", &data], &[]);
+        assert!(
+            prompt.contains(&format!("%F{{#C6A0F6}}{unknown}\n")),
+            "{prompt:?}"
+        );
+    }
+}
+
+/// `text` without terminal escape sequences (`ESC [ ... letter`).
+fn strip_ansi(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut characters = text.chars();
+    while let Some(character) = characters.next() {
+        if character == '\u{1b}' {
+            for escaped in characters.by_ref() {
+                if escaped.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            plain.push(character);
+        }
+    }
+    plain
+}
+
+/// `just preview` is not part of any other test: a mistake in the script
+/// would only show when someone runs it.
+#[test]
+fn test_preview_script_renders_every_section() {
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/preview_prompt.zsh");
+    for theme in ["", "classic"] {
+        let output = common::slick_command_env(std::process::Command::new("zsh"))
+            // No startup files: a developer's .zshenv could export settings.
+            .args(["-df", script])
+            .env("SLICK_PREVIEW_BIN", env!("CARGO_BIN_EXE_slick"))
+            .env("SLICK_PROMPT_THEME", theme)
+            .output()
+            .expect("zsh should run the preview script");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "theme {theme:?}: {stderr}");
+        assert!(stderr.is_empty(), "theme {theme:?}: {stderr}");
+        for section in [
+            "Base",
+            "Working tree changes",
+            "Stashed changes",
+            "Everything",
+            "Symbols",
+        ] {
+            assert!(
+                stdout.contains(section),
+                "theme {theme:?} lacks {section:?}"
+            );
+        }
+        // The rendered prompts themselves, not only their headings.
+        let text = strip_ansi(&stdout);
+        for rendered in [
+            "develop [UU 1 M 2 A 1 D 3 R 1 ?? 4]",
+            if theme.is_empty() {
+                "develop \u{d7}1 ~2 +1 -3 \u{bb}1 ?4\n"
+            } else {
+                "develop [M 3 ?? 2] "
+            },
+            if theme.is_empty() {
+                "develop ~3 ?2 staged \u{f51e}1 | \u{f175}2 \u{f176}1 | \u{f520} 1m15s\n"
+            } else {
+                "\u{21e3}2 \u{21e1}1 [staged] 1m15s\n"
+            },
+        ] {
+            assert!(
+                text.contains(rendered),
+                "theme {theme:?} lacks {rendered:?}:\n{text}"
+            );
+        }
+        assert_eq!(
+            stdout.contains("Git status: untracked"),
+            theme.is_empty(),
+            "the symbol list is shown for the default theme only"
+        );
+    }
+}
+
+#[test]
+fn test_git_details_are_grouped_with_separators() {
+    let data = "{\"branch\":\"develop\",\"status\":\"M 1 ?? 2\",\"action\":\"rebase\",\"staged\":true,\"stash\":2,\"remote\":[\"\u{f175}2\",\"\u{f176}1\"],\"fetch_failed\":true}";
+    let args = ["-k", "main", "-r", "0", "-e", "75", "-d", data];
+    let render = |data: &str, elapsed: &str, envs: &[(&str, &str)]| {
+        render_prompt(&["-k", "main", "-r", "0", "-e", elapsed, "-d", data], envs)
+    };
+
+    // The local tree, the remote, and what is not about git: the elapsed time.
+    let modern = render_prompt(&args, &[]);
+    assert!(
+        modern.contains(
+            "develop %F{#EED49F}~1 %F{#7C8597}?2 %F{#EED49F}rebase %F{#CDD6F4}staged %F{#F5A97F}\u{f51e}2 %F{#4A5263}| %F{#8BD5CA}\u{f175}2 \u{f176}1 %F{#EED49F}\u{f0026} %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n"
+        ),
+        "{modern:?}"
+    );
+
+    let color = render_prompt(&args, &[("SLICK_PROMPT_SEPARATOR_COLOR", "8")]);
+    assert_eq!(color.matches("%F{8}| ").count(), 2, "{color:?}");
+
+    // A separator only stands between two groups that are both shown.
+    for (data, elapsed, expected) in [
+        (
+            r#"{"branch":"develop","status":"M 1"}"#,
+            "0",
+            "develop %F{#EED49F}~1\n",
+        ),
+        (
+            r#"{"branch":"develop","status":"M 1"}"#,
+            "75",
+            "develop %F{#EED49F}~1 %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n",
+        ),
+        (
+            r#"{"branch":"develop","auth_failed":true}"#,
+            "75",
+            "develop %F{#FF6B6B}\u{f456} %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n",
+        ),
+        (
+            r#"{"branch":"develop"}"#,
+            "75",
+            "develop %F{#EED49F}\u{f520} 1m15s\n",
+        ),
+        (r#"{"branch":"develop"}"#, "0", "develop\n"),
+    ] {
+        let prompt = render(data, elapsed, &[]);
+        assert!(prompt.contains(expected), "{data} {elapsed}: {prompt:?}");
+    }
+
+    // A fetch-problem symbol set to nothing is no group: no separator
+    // before it, after it, or left dangling at the end of the line.
+    for (symbol, flag) in [
+        ("SLICK_PROMPT_GIT_AUTH_SYMBOL", "auth_failed"),
+        ("SLICK_PROMPT_GIT_OFFLINE_SYMBOL", "fetch_failed"),
+    ] {
+        for (status, elapsed, expected) in [
+            (r#""status":"M 1","#, "0", "develop %F{#EED49F}~1\n"),
+            (
+                r#""status":"M 1","#,
+                "75",
+                "develop %F{#EED49F}~1 %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n",
+            ),
+            ("", "75", "develop %F{#EED49F}\u{f520} 1m15s\n"),
+            ("", "0", "develop\n"),
+        ] {
+            let data = format!(r#"{{"branch":"develop",{status}"{flag}":true}}"#);
+            let prompt = render(&data, elapsed, &[(symbol, "")]);
+            assert!(
+                prompt.contains(expected),
+                "{symbol} {data} {elapsed}: {prompt:?}"
+            );
+        }
+    }
+
+    // The letters style keeps each part on its own, in the 0.27.0 order, and
+    // has no separators.
+    let letters = render_prompt(&args, &[("SLICK_PROMPT_GIT_STATUS_STYLE", "letters")]);
+    assert!(
+        letters.contains(
+            "develop %F{#C6A0F6}[M 1 ?? 2] %F{#8BD5CA}\u{f175}2 \u{f176}1 %F{#EED49F}rebase %F{#CDD6F4}[staged] %F{#F5A97F}\u{f51e}2 %F{#EED49F}\u{f0026} %F{#EED49F}\u{f520} 1m15s\n"
+        ),
+        "{letters:?}"
+    );
 }

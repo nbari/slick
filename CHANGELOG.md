@@ -1,3 +1,18 @@
+## Unreleased
+
+### Added
+- Added `SLICK_PROMPT_GIT_STATUS_STYLE`: `signs` (the default) shows the git details the new way described below, `letters` the way 0.28.0 did, `[M 2 ?? 3] ⇣1 [staged]`. Plain mode always uses `letters`, and the classic theme uses it by default.
+- Added `SLICK_PROMPT_GIT_STATUS_COLORS`, a `name=color` list that sets the color of each kind of change in the `signs` style (`conflict`, `modified`, `added`, `deleted`, `renamed`, `untracked`). A kind missing from the list uses `SLICK_PROMPT_GIT_STATUS_COLOR`.
+- Added `SLICK_PROMPT_SEPARATOR_COLOR`, the color of the `|` between groups of details in the `signs` style (default `#4A5263`).
+- `just preview` now shows every kind of working tree change in both styles, the grouped git details, and a legend of the status signs.
+
+### Changed
+- Changes in the working tree are now shown with the marks `git diff` uses, one color per kind: `~2 -1 ?3` instead of `M 2 D 1 ?? 3` (`×` conflict, `~` modified, `+` added, `-` deleted, `»` renamed, `?` untracked). Files that are staged and modified again (`MM`, `AM`) and type changes (`T`) count as modified.
+- The git details no longer use brackets. A dim `|` separates the local tree (changes, rebase or merge, `staged`, stash count), the remote (ahead/behind, fetch problems) and the elapsed time: `~2 ?3 staged 2 | ⇣1 | 1m15s` instead of `[M 2 ?? 3] ⇣1 [staged] 2 1m15s`. A separator only appears between two groups that are both shown.
+- The prompt symbol is the terminal's magenta (`SLICK_PROMPT_SYMBOL_COLOR=5`) again, as before 0.28.0, instead of the fixed pink `#F5BDE6`.
+- The crate published to crates.io now holds only what building and loading the prompt needs (the sources, the zsh loaders, README, CHANGELOG and LICENSE) instead of the whole repository: 17 files and about 76 KB instead of 85 files and 2.1 MB.
+- The README opens with a picture of the current look; the older demo video is linked below it.
+
 ## 0.28.0 (2026-12-06)
 
 ### Added

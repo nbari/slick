@@ -48,8 +48,9 @@ const AMBIENT_VARS: [&str; 11] = [
     "TOOLBOX_PATH",
     "container",
 ];
-const AMBIENT_PREFIXES: [&str; 7] = [
+const AMBIENT_PREFIXES: [&str; 8] = [
     "SLICK_PROMPT_",
+    "SLICK_PREVIEW_",
     "SLICK_TEST_",
     "AWS_",
     "ANSIBLE_",
@@ -62,7 +63,12 @@ const AMBIENT_PREFIXES: [&str; 7] = [
 /// or coding-agent variable is inherited, and no real Toolbx is detected. A
 /// test sets what it needs with `.env()`.
 pub fn slick_command() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_slick"));
+    slick_command_env(Command::new(env!("CARGO_BIN_EXE_slick")))
+}
+
+/// Gives `command` the environment of [`slick_command`]: for a program that
+/// starts slick itself.
+pub fn slick_command_env(mut command: Command) -> Command {
     for (name, _) in std::env::vars_os() {
         let inherited = name.to_string_lossy();
         if AMBIENT_VARS.contains(&inherited.as_ref())

@@ -6,7 +6,18 @@ description = "async ZSH prompt"
 documentation = "https://github.com/nbari/slick/blob/master/README.md"
 repository = "https://github.com/nbari/slick"
 readme = "README.md"
-exclude = ["AGENTS.md"]
+# Only what building and loading the prompt needs: the crate, its build
+# script and benchmark, the zsh loaders, and the documents crates.io shows.
+include = [
+    "/src/**",
+    "/benches/**",
+    "/build.rs",
+    "/slick.zsh",
+    "/slick.plugin.zsh",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
 keywords = ["prompt", "zsh", "shell", "terminal", "git"]
 categories = ["command-line-utilities", "command-line-interface"]
 license = "BSD-3-Clause"

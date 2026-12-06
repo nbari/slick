@@ -4,13 +4,11 @@
 [![Test & Build](https://github.com/nbari/slick/actions/workflows/build.yml/badge.svg)](https://github.com/nbari/slick/actions/workflows/build.yml)
 [![codecov](https://codecov.io/gh/nbari/slick/graph/badge.svg?token=BJYTNUUJ5O)](https://codecov.io/gh/nbari/slick)
 
-[![example](https://img.youtube.com/vi/ZFQ2bykpm6s/0.jpg)](https://www.youtube.com/watch?v=ZFQ2bykpm6s)
-
 The default look, on a dark background with a Nerd Font (Monoid Nerd Font here):
 
 ![slick prompt examples: git status, Kubernetes, AWS, Python, Ansible, DevPod, a coding agent, a failed command and an authentication failure](.github/screenshots/prompt.png)
 
-Run `just preview` to see every marker and symbol in your own terminal.
+Run `just preview` to see every marker and symbol in your own terminal. An older [demo video](https://www.youtube.com/watch?v=ZFQ2bykpm6s) shows the asynchronous prompt at work, with the look slick had before 0.28.0.
 
 ## How to use
 
@@ -243,7 +241,7 @@ export SLICK_PROMPT_K8S_COLOR='#5B8DEF'        # Kubernetes marker color
 export SLICK_PROMPT_ANSIBLE_COLOR='#FF5F5F'    # Ansible marker color
 export SLICK_PROMPT_PATH_COLOR='#7DBFE8'       # Directory path color
 export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B' # Virtualenv/pyenv color
-export SLICK_PROMPT_SYMBOL_COLOR='#F5BDE6'     # Prompt symbol color
+export SLICK_PROMPT_SYMBOL_COLOR=5             # Prompt symbol color (the terminal's magenta)
 export SLICK_PROMPT_VICMD_COLOR='#EED49F'      # Vi command mode color
 export SLICK_PROMPT_ROOT_COLOR='#FF6B6B'       # Root user color
 export SLICK_PROMPT_SSH_COLOR='#7C8597'        # SSH session color
@@ -257,7 +255,10 @@ export SLICK_PROMPT_GIT_BRANCH_COLOR='#F4BF75' # Branch name color
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR='#A6DA95' # Git branch symbol color
 export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR='#E5484D' # main/master branch color
 export SLICK_PROMPT_GIT_ACTION_COLOR='#EED49F' # Git action (merge, rebase) color
-export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6' # Modified files color
+export SLICK_PROMPT_GIT_STATUS_STYLE=signs      # Git details: signs (~1 +2 -3 ?4 staged | ⇣2) or letters ([M 1 A 2 D 3 ?? 4] ⇣2 [staged])
+export SLICK_PROMPT_SEPARATOR_COLOR='#4A5263'   # The | between groups of details in the signs style
+export SLICK_PROMPT_GIT_STATUS_COLORS='conflict=#FF6B6B,modified=#EED49F,added=#A6DA95,deleted=#FF6B6B,renamed=#7DBFE8,untracked=#7C8597'  # Color per kind in the signs style
+export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6' # Letters style color, and any kind missing above
 export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4' # Staged files color
 export SLICK_PROMPT_GIT_STASH_COLOR='#F5A97F'  # Stash count color
 export SLICK_PROMPT_GIT_REMOTE_COLOR='#8BD5CA' # Remote status color
@@ -271,6 +272,25 @@ export SLICK_PROMPT_GIT_OFFLINE_COLOR='#EED49F' # Git remote unreachable color
 The branch symbol color comes from `SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR`, which defaults to `#A6DA95` (green). The branch text uses `SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR` for `main`/`master`, and `SLICK_PROMPT_GIT_BRANCH_COLOR` for other branches. `SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR` is still supported as a deprecated fallback alias for compatibility.
 
 `PIPENV_ACTIVE_COLOR` is still honored as a legacy fallback, but `SLICK_PROMPT_PYTHON_ENV_COLOR` is the preferred setting for Python environments.
+
+#### Git status signs
+
+Changes in the working tree are shown with the marks `git diff` uses, each kind in its own color and followed by its count:
+
+| Sign | Meaning | `git status` letters it sums up |
+|---|---|---|
+| `×` | conflict | `UU` |
+| `~` | modified | `M`, `MM`, `AM`, `T` |
+| `+` | added | `A` |
+| `-` | deleted | `D` |
+| `»` | renamed | `R` |
+| `?` | untracked | `??` |
+
+So `~2 -1 ?3` means two modified files, one deleted and three untracked.
+
+There are no brackets. A dim `|` (`SLICK_PROMPT_SEPARATOR_COLOR`) separates up to three groups: the local tree (the changes, a rebase or merge in progress, `staged`, the stash count), the remote (the ahead/behind arrows and a fetch problem), and the elapsed time, which is not about git. For example `~2 ?3 staged 2 | ⇣1 | 1m15s`. A separator only appears between two groups that are both shown, so a repository with one modified file shows just `~1`.
+
+`SLICK_PROMPT_GIT_STATUS_STYLE=letters` brings back the previous form, `[M 2 D 1 ?? 3] ⇣1 [staged]`, which plain mode always uses and the classic theme uses by default. `SLICK_PROMPT_GIT_STATUS_COLORS` sets the color of each kind as a `name=color` list (`conflict`, `modified`, `added`, `deleted`, `renamed`, `untracked`).
 
 #### Default look: Nerd Font and truecolor
 
@@ -347,6 +367,7 @@ export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2
 export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=160
 export SLICK_PROMPT_GIT_ACTION_COLOR=3
 export SLICK_PROMPT_GIT_STATUS_COLOR=5
+export SLICK_PROMPT_GIT_STATUS_STYLE=letters   # the classic theme shows [M 1 ?? 2]
 export SLICK_PROMPT_GIT_STAGED_COLOR=7
 export SLICK_PROMPT_GIT_REMOTE_COLOR=6
 export SLICK_PROMPT_GIT_UNAME_COLOR=8
@@ -395,7 +416,7 @@ See more examples in [envrc](envrc).
 
 ## Prompt Preview
 
-Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, a stash count, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
+Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, every kind of working tree change, a stash count, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
 
 ```bash
 just preview
@@ -602,6 +623,7 @@ Symbols made of icon-font glyphs (Nerd Font private-use characters, which is wha
 | Git branch symbol | omitted |
 | Git auth failed / remote unreachable | `auth-failed` / `offline` |
 | Git stash count | `stash:2` |
+| Git status signs (`~1 ?2`) | the letters form: `[M 1 ?? 2]` |
 | Ahead / behind arrows | the built-in `⇡` / `⇣` |
 | Prompt symbol, root symbol, vi command mode symbol | `$`, `#`, `>` |
 | Elapsed-time symbol | omitted |

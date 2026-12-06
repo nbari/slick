@@ -190,8 +190,8 @@ export SLICK_PROMPT_PATH_COLOR='#7DBFE8'
 #export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B'
 
 # Main symbol color
-# Default: #F5BDE6 (pink)
-export SLICK_PROMPT_SYMBOL_COLOR='#F5BDE6'
+# Default: 5 (the terminal's magenta)
+export SLICK_PROMPT_SYMBOL_COLOR=5
 
 # Vi command mode color
 # Default: #EED49F (soft yellow)
@@ -247,7 +247,23 @@ export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR='#E5484D'
 # Default: #EED49F (soft yellow)
 export SLICK_PROMPT_GIT_ACTION_COLOR='#EED49F'
 
-# Git status color (modified, untracked files)
+# Git status style (changes in the working tree)
+# Default: signs, the marks git diff uses, one color per kind and no brackets.
+# A dim | separates the local details (changes, rebase/merge, staged, stash),
+# the remote ones (ahead/behind, fetch problems) and the elapsed time:
+#   ~1 +2 -3 ?4 staged | ⇣2 | 1m15s
+#   ×  conflict   ~  modified   +  added   -  deleted   »  renamed   ?  untracked
+# Set to letters for the previous form: [M 1 A 2 D 3 ?? 4] [staged]
+#export SLICK_PROMPT_GIT_STATUS_STYLE=signs
+
+# Color of the | separators in the signs style
+# Default: #4A5263 (dark gray)
+#export SLICK_PROMPT_SEPARATOR_COLOR='#4A5263'
+
+# Color of each kind in the signs style (name=color, comma separated)
+#export SLICK_PROMPT_GIT_STATUS_COLORS='conflict=#FF6B6B,modified=#EED49F,added=#A6DA95,deleted=#FF6B6B,renamed=#7DBFE8,untracked=#7C8597'
+
+# Git status color in the letters style, and for a kind missing from the list above
 # Default: #C6A0F6 (mauve)
 export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6'
 

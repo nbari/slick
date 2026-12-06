@@ -46,6 +46,9 @@ struct EnvDefaults {
     git_stash_symbol: String,
     exit_code: String,
     git_status_color: String,
+    git_status_colors: String,
+    separator_color: String,
+    git_status_style: String,
     git_uname_color: String,
     non_breaking_space: String,
     path_color: String,
@@ -68,6 +71,9 @@ struct EnvDefaults {
     short_path: String,
     short_timestamp: String,
 }
+
+/// Default color of each kind of change in the `signs` git status style.
+const GIT_STATUS_COLORS: &str = "conflict=#FF6B6B,modified=#EED49F,added=#A6DA95,deleted=#FF6B6B,renamed=#7DBFE8,untracked=#7C8597";
 
 impl EnvDefaults {
     fn new() -> Self {
@@ -136,6 +142,9 @@ impl EnvDefaults {
             git_stash_symbol: var("SLICK_PROMPT_GIT_STASH_SYMBOL", themed("\u{f51e}", "")),
             exit_code: var("SLICK_PROMPT_EXIT_CODE", themed("1", "0")),
             git_status_color: var("SLICK_PROMPT_GIT_STATUS_COLOR", themed("#C6A0F6", "5")),
+            git_status_colors: var("SLICK_PROMPT_GIT_STATUS_COLORS", GIT_STATUS_COLORS),
+            separator_color: var("SLICK_PROMPT_SEPARATOR_COLOR", "#4A5263"),
+            git_status_style: var("SLICK_PROMPT_GIT_STATUS_STYLE", themed("signs", "letters")),
             git_uname_color: var("SLICK_PROMPT_GIT_UNAME_COLOR", themed("#7C8597", "8")),
             non_breaking_space: var("SLICK_PROMPT_NON_BREAKING_SPACE", "\u{a0}"),
             path_color: var("SLICK_PROMPT_PATH_COLOR", themed("#7DBFE8", "74")),
@@ -148,7 +157,7 @@ impl EnvDefaults {
             root_symbol: var("SLICK_PROMPT_ROOT_SYMBOL", "#"),
             ssh_color: var("SLICK_PROMPT_SSH_COLOR", themed("#7C8597", "8")),
             symbol: var("SLICK_PROMPT_SYMBOL", "$"),
-            symbol_color: var("SLICK_PROMPT_SYMBOL_COLOR", themed("#F5BDE6", "5")),
+            symbol_color: var("SLICK_PROMPT_SYMBOL_COLOR", "5"),
             time_elapsed_color: var("SLICK_PROMPT_TIME_ELAPSED_COLOR", themed("#EED49F", "3")),
             time_elapsed_symbol: var("SLICK_PROMPT_TIME_ELAPSED_SYMBOL", themed("\u{f520}", "")),
             transient: var("SLICK_PROMPT_TRANSIENT", "1"),
@@ -204,6 +213,9 @@ pub fn get_env(e: &str) -> &str {
         "SLICK_PROMPT_GIT_STASH_SYMBOL" => &cache.git_stash_symbol,
         "SLICK_PROMPT_EXIT_CODE" => &cache.exit_code,
         "SLICK_PROMPT_GIT_STATUS_COLOR" => &cache.git_status_color,
+        "SLICK_PROMPT_GIT_STATUS_COLORS" => &cache.git_status_colors,
+        "SLICK_PROMPT_SEPARATOR_COLOR" => &cache.separator_color,
+        "SLICK_PROMPT_GIT_STATUS_STYLE" => &cache.git_status_style,
         "SLICK_PROMPT_GIT_UNAME_COLOR" => &cache.git_uname_color,
         "SLICK_PROMPT_NON_BREAKING_SPACE" => &cache.non_breaking_space,
         "SLICK_PROMPT_ANSIBLE_COLOR" => &cache.ansible_color,

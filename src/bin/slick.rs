@@ -37,7 +37,10 @@ The default values are:
     SLICK_PROMPT_GIT_STASH_COLOR=#F5A97F
     SLICK_PROMPT_GIT_STASH_SYMBOL= (shown before the number of stashes; set to "" to hide the count)
     SLICK_PROMPT_EXIT_CODE=1 (shows the exit status of a failed command before the prompt symbol; 0 to disable)
-    SLICK_PROMPT_GIT_STATUS_COLOR=#C6A0F6
+    SLICK_PROMPT_GIT_STATUS_COLOR=#C6A0F6 (the letters style, and any kind missing from the list below)
+    SLICK_PROMPT_GIT_STATUS_STYLE=signs (signs: ~1 +2 -3 ?4 staged | ⇣2, no brackets; letters: [M 1 A 2 D 3 ?? 4] ⇣2 [staged])
+    SLICK_PROMPT_SEPARATOR_COLOR=#4A5263 (the | between the local git details, the remote ones and the elapsed time in the signs style)
+    SLICK_PROMPT_GIT_STATUS_COLORS=conflict=#FF6B6B,modified=#EED49F,added=#A6DA95,deleted=#FF6B6B,renamed=#7DBFE8,untracked=#7C8597
     SLICK_PROMPT_ANSIBLE_COLOR=#FF5F5F
     SLICK_PROMPT_ANSIBLE_SYMBOL=󱂚 (set to "" for the text form: (ansible))
     SLICK_PROMPT_K8S_COLOR=#5B8DEF
@@ -56,7 +59,7 @@ The default values are:
     SLICK_PROMPT_SHORT_PATH=0 (if set to 1 uses a compact path like ~/p/r/slick)
     SLICK_PROMPT_SHORT_TIMESTAMP=0 (if set to 1 uses %H:%M:%S in transient prompt)
     SLICK_PROMPT_SYMBOL="$"
-    SLICK_PROMPT_SYMBOL_COLOR=#F5BDE6
+    SLICK_PROMPT_SYMBOL_COLOR=5 (the terminal's magenta)
     SLICK_PROMPT_THEME= (set to classic for the previous defaults: 256-color codes and plain Unicode symbols, for light themes or terminals without truecolor; explicit settings still win)
     SLICK_PROMPT_TIME_ELAPSED_COLOR=#EED49F
     SLICK_PROMPT_TIME_ELAPSED_SYMBOL= (shown before the elapsed time; set to "" to disable)

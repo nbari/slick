@@ -1,7 +1,7 @@
 use crate::{
     context::{
-        collect_context_markers, get_agent_name, plain_mode_enabled, readable_remote_marker,
-        readable_symbol, text_symbols_enabled, use_text_symbols,
+        agent_symbol_for, collect_context_markers, get_agent_name, plain_mode_enabled,
+        readable_remote_marker, readable_symbol, text_symbols_enabled, use_text_symbols,
     },
     get_env, get_env_var,
 };
@@ -350,86 +350,184 @@ fn append_git_user_name(
     }
 }
 
-fn append_git_metadata(
-    prompt: &mut String,
-    deserialized: &Prompt,
-    encoding: PromptLiteralEncoding,
-) {
-    if !deserialized.branch.is_empty() {
-        append_branch(prompt, &deserialized.branch, encoding);
-        prompt.push(' ');
-    }
+/// The kinds of change of the `signs` status style, in display order: name
+/// (as used in `SLICK_PROMPT_GIT_STATUS_COLORS`), sign, and the labels of
+/// the `letters` style it sums up. The signs are the ones `git diff` and
+/// editors use; none is special in a zsh prompt.
+const STATUS_SIGNS: [(&str, &str, &[&str]); 6] = [
+    ("conflict", "\u{d7}", &["UU"]),
+    ("modified", "~", &["M", "MM", "AM", "T"]),
+    ("added", "+", &["A"]),
+    ("deleted", "-", &["D"]),
+    ("renamed", "\u{bb}", &["R"]),
+    ("untracked", "?", &["??"]),
+];
 
-    if !deserialized.status.is_empty() {
-        let _ = write!(
-            prompt,
-            "%F{{{}}}[{}] ",
-            get_env("SLICK_PROMPT_GIT_STATUS_COLOR"),
-            deserialized.status
-        );
-    }
-
-    if !deserialized.remote.is_empty() {
-        let ahead = get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD");
-        let behind = get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND");
-        let text = text_symbols_enabled();
-        let markers: Vec<String> = deserialized
-            .remote
+/// The status summary (`M 1 ?? 2`) as colored signs: `~1 ?2`. `None` when it
+/// holds anything but the known labels with a count, so that nothing is lost.
+fn git_status_signs(status: &str) -> Option<String> {
+    let mut counts = [0_u64; STATUS_SIGNS.len()];
+    let mut words = status.split(' ');
+    while let Some(label) = words.next() {
+        let count = words.next()?.parse::<u64>().ok()?;
+        let kind = STATUS_SIGNS
             .iter()
-            .map(|marker| readable_remote_marker(marker, ahead, behind, text))
-            .collect();
-        let _ = write!(
-            prompt,
-            "%F{{{}}}{} ",
-            get_env("SLICK_PROMPT_GIT_REMOTE_COLOR"),
-            markers.join(" ")
-        );
+            .position(|(_, _, labels)| labels.contains(&label))?;
+        // A zero or overflowing count is not something slick reports: show
+        // the status as it came.
+        let total = counts.get_mut(kind)?;
+        *total = total.checked_add(count).filter(|_| count > 0)?;
     }
 
+    let colors = get_env("SLICK_PROMPT_GIT_STATUS_COLORS");
+    let default_color = get_env("SLICK_PROMPT_GIT_STATUS_COLOR");
+    let mut signs = String::with_capacity(64);
+    for ((name, sign, _), count) in STATUS_SIGNS.iter().zip(counts) {
+        if count > 0 {
+            let color = agent_symbol_for(name, colors, default_color);
+            let _ = write!(signs, "%F{{{color}}}{sign}{count} ");
+        }
+    }
+    Some(signs)
+}
+
+/// Whether git details are shown the grouped way: colored signs and words
+/// without brackets, groups set apart by a dim `|`: `~1 ?2 staged | ⇣2`. Otherwise (the
+/// `letters` style, which the classic theme uses, and plain mode) each part
+/// stands alone as it did in 0.27.0: `[M 1 ?? 2] [staged]`.
+fn git_details_grouped() -> bool {
+    get_env("SLICK_PROMPT_GIT_STATUS_STYLE") == "signs" && !text_symbols_enabled()
+}
+
+/// The working tree status: colored signs (`~1 ?2`) when `grouped`, else the
+/// bracketed letters (`[M 1 ?? 2]`). A status that is not known labels with
+/// counts is shown as it came, so nothing is lost.
+fn git_status(status: &str, grouped: bool) -> String {
+    if status.is_empty() {
+        return String::new();
+    }
+    let color = get_env("SLICK_PROMPT_GIT_STATUS_COLOR");
+    if !grouped {
+        return format!("%F{{{color}}}[{status}] ");
+    }
+    git_status_signs(status).unwrap_or_else(|| format!("%F{{{color}}}{status} "))
+}
+
+fn git_remote(deserialized: &Prompt) -> String {
+    if deserialized.remote.is_empty() {
+        return String::new();
+    }
+    let ahead = get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD");
+    let behind = get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND");
+    let text = text_symbols_enabled();
+    let markers: Vec<String> = deserialized
+        .remote
+        .iter()
+        .map(|marker| readable_remote_marker(marker, ahead, behind, text))
+        .collect();
+    format!(
+        "%F{{{}}}{} ",
+        get_env("SLICK_PROMPT_GIT_REMOTE_COLOR"),
+        markers.join(" ")
+    )
+}
+
+/// The rebase/merge action, the staged marker and the stash count.
+fn git_local_state(deserialized: &Prompt, grouped: bool) -> String {
+    let mut state = String::new();
     if !deserialized.action.is_empty() {
         let _ = write!(
-            prompt,
+            state,
             "%F{{{}}}{} ",
             get_env("SLICK_PROMPT_GIT_ACTION_COLOR"),
             deserialized.action
         );
     }
-
     if deserialized.staged {
         let _ = write!(
-            prompt,
-            "%F{{{}}}[staged] ",
+            state,
+            "%F{{{}}}{} ",
             get_env("SLICK_PROMPT_GIT_STAGED_COLOR"),
+            if grouped { "staged" } else { "[staged]" }
         );
     }
-
     // An empty symbol turns the stash count off.
     let stash_symbol = get_env("SLICK_PROMPT_GIT_STASH_SYMBOL");
     if deserialized.stash > 0 && !stash_symbol.is_empty() {
         let _ = write!(
-            prompt,
+            state,
             "%F{{{}}}{}{} ",
             get_env("SLICK_PROMPT_GIT_STASH_COLOR"),
             readable_symbol(stash_symbol, "stash:"),
             deserialized.stash
         );
     }
+    state
+}
 
-    if deserialized.auth_failed {
-        let _ = write!(
-            prompt,
-            "%F{{{}}}{} ",
+/// The symbol of a failed fetch. When `grouped`, a symbol set to nothing
+/// yields nothing, so that no empty group gets a separator; otherwise its
+/// color and space are still written, as 0.27.0 did.
+fn git_fetch_problem(deserialized: &Prompt, grouped: bool) -> String {
+    let (color, symbol) = if deserialized.auth_failed {
+        (
             get_env("SLICK_PROMPT_GIT_AUTH_COLOR"),
-            readable_symbol(get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL"), "auth-failed")
-        );
+            readable_symbol(get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL"), "auth-failed"),
+        )
     } else if deserialized.fetch_failed {
-        let _ = write!(
-            prompt,
-            "%F{{{}}}{} ",
+        (
             get_env("SLICK_PROMPT_GIT_OFFLINE_COLOR"),
-            readable_symbol(get_env("SLICK_PROMPT_GIT_OFFLINE_SYMBOL"), "offline")
-        );
+            readable_symbol(get_env("SLICK_PROMPT_GIT_OFFLINE_SYMBOL"), "offline"),
+        )
+    } else {
+        return String::new();
+    };
+    if grouped && symbol.is_empty() {
+        return String::new();
     }
+    format!("%F{{{color}}}{symbol} ")
+}
+
+/// A dim `|` between two groups of details.
+fn separator() -> String {
+    format!("%F{{{}}}| ", get_env("SLICK_PROMPT_SEPARATOR_COLOR"))
+}
+
+/// Appends the branch and the git details. Returns whether details were
+/// written the grouped way, so that what follows them is set apart too.
+fn append_git_metadata(
+    prompt: &mut String,
+    deserialized: &Prompt,
+    encoding: PromptLiteralEncoding,
+) -> bool {
+    if !deserialized.branch.is_empty() {
+        append_branch(prompt, &deserialized.branch, encoding);
+        prompt.push(' ');
+    }
+
+    let grouped = git_details_grouped();
+    let status = git_status(&deserialized.status, grouped);
+    let remote = git_remote(deserialized);
+    let local = git_local_state(deserialized, grouped);
+    let problem = git_fetch_problem(deserialized, grouped);
+
+    if !grouped {
+        // The 0.27.0 order.
+        for part in [status, remote, local, problem] {
+            prompt.push_str(&part);
+        }
+        return false;
+    }
+    // Two groups, the local tree and the remote, with a separator between
+    // them when both have something to show: `~1 staged | ⇣2`.
+    let local = status + &local;
+    let remote = remote + &problem;
+    prompt.push_str(&local);
+    if !local.is_empty() && !remote.is_empty() {
+        prompt.push_str(&separator());
+    }
+    prompt.push_str(&remote);
+    !local.is_empty() || !remote.is_empty()
 }
 
 fn append_elapsed(prompt: &mut String, time_elapsed: u64) {
@@ -552,8 +650,13 @@ fn build_full_prompt(
         get_env("SLICK_PROMPT_PATH_COLOR")
     );
 
-    append_git_metadata(&mut prompt, deserialized, encoding);
+    let git_details = append_git_metadata(&mut prompt, deserialized, encoding);
+    // The elapsed time is not about git: set it apart from the details.
+    let before_elapsed = prompt.len();
     append_elapsed(&mut prompt, time_elapsed);
+    if git_details && prompt.len() > before_elapsed {
+        prompt.insert_str(before_elapsed, &separator());
+    }
     trim_trailing_space(&mut prompt);
 
     let _ = write!(
