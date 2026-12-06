@@ -1,4 +1,4 @@
-## Unreleased
+## 0.29.0 (2026-12-06)
 
 ### Added
 - Added `SLICK_PROMPT_GIT_STATUS_STYLE`: `signs` (the default) shows the git details the new way described below, `letters` the way 0.28.0 did, `[M 2 ?? 3] ⇣1 [staged]`. Plain mode always uses `letters`, and the classic theme uses it by default.
