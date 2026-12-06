@@ -1,4 +1,4 @@
-## Unreleased
+## 0.28.0 (2026-12-06)
 
 ### Added
 - Added `SLICK_PROMPT_THEME=classic`, which restores every default color and symbol used before this release (256-color codes that follow the terminal theme, and the `☁`, `⎈`, `🐍`, `🅰`, `▣`, `🔒`, `⚠`, `⇡` and `⇣` symbols) with one variable, for light themes and terminals without truecolor or a Nerd Font. Explicit `SLICK_PROMPT_*` settings still win over the theme.
