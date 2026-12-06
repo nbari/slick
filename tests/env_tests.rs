@@ -77,6 +77,9 @@ const OPTIONAL_EMPTY_ENV_VARS: &[&str] = &[];
 
 #[test]
 fn test_get_env_returns_non_empty_defaults() {
+    if settings_are_inherited() {
+        return;
+    }
     assert_ne!(get_env("SLICK_PROMPT_SYMBOL"), "");
     assert_ne!(get_env("SLICK_PROMPT_ROOT_SYMBOL"), "");
     assert_ne!(get_env("SLICK_PROMPT_VICMD_SYMBOL"), "");
@@ -84,6 +87,9 @@ fn test_get_env_returns_non_empty_defaults() {
 
 #[test]
 fn test_get_env_git_remote_symbols_exist() {
+    if settings_are_inherited() {
+        return;
+    }
     assert_ne!(get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD"), "");
     assert_ne!(get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND"), "");
     assert_ne!(get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL"), "");
@@ -92,6 +98,9 @@ fn test_get_env_git_remote_symbols_exist() {
 
 #[test]
 fn test_get_env_color_values_are_numeric_or_named() {
+    if settings_are_inherited() {
+        return;
+    }
     let colors = [
         "SLICK_PROMPT_AWS_COLOR",
         "SLICK_PROMPT_DEVPOD_COLOR",
@@ -119,18 +128,27 @@ fn test_get_env_color_values_are_numeric_or_named() {
 
 #[test]
 fn test_get_env_git_fetch_is_boolean() {
+    if settings_are_inherited() {
+        return;
+    }
     let val = get_env("SLICK_PROMPT_GIT_FETCH");
     assert!(val == "0" || val == "1", "GIT_FETCH should be 0 or 1");
 }
 
 #[test]
 fn test_get_env_transient_is_boolean() {
+    if settings_are_inherited() {
+        return;
+    }
     let val = get_env("SLICK_PROMPT_TRANSIENT");
     assert!(val == "0" || val == "1", "TRANSIENT should be 0 or 1");
 }
 
 #[test]
 fn test_get_env_max_exec_time_is_numeric() {
+    if settings_are_inherited() {
+        return;
+    }
     let val = get_env("SLICK_PROMPT_CMD_MAX_EXEC_TIME");
     assert!(
         val.parse::<u64>().is_ok(),
@@ -140,6 +158,9 @@ fn test_get_env_max_exec_time_is_numeric() {
 
 #[test]
 fn test_get_env_cursor_shape_is_supported() {
+    if settings_are_inherited() {
+        return;
+    }
     let val = get_env("SLICK_PROMPT_CURSOR_SHAPE");
     assert!(
         matches!(val, "dynamic" | "0" | "1" | "2" | "3" | "4" | "5" | "6"),

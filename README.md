@@ -518,7 +518,13 @@ The marker shows the current context, the one `kubectl config current-context` p
 | `uk-dev-01-api.example.ts.net` | `(󱃾 uk-dev-01-api)` |
 | `arn:aws:eks:eu-central-1:123456789012:cluster/prod` | `(󱃾 prod)` |
 
-Slick scans the file for that one key and does not parse it, so it agrees with `kubectl` for kubeconfigs in the usual layout (block-style YAML as `kubectl` writes it, or JSON) and deliberately gives up on the rest: flow-style or indented YAML, anchors, a value with escapes, a file over 1 MiB, or an entry that is not a readable regular file. In those cases, and where `kubectl` itself would fail, the marker shows the file name and never a guessed context. At most 32 `KUBECONFIG` entries are read, and a name is shown without control or invisible formatting characters, up to 64 characters.
+Slick is not a YAML parser: to keep the prompt fast it reads only what it can read with certainty, and otherwise shows the file name instead of a context.
+
+- **Read:** a kubeconfig as `kubectl` writes it, that is YAML with its keys at the start of the line and `current-context: name` on one line (plain, or in quotes without escapes), and JSON.
+- **File name shown instead:** any other YAML form (an indented or flow-style top level, anchors, tags, escapes, a value on the next line, a quoted value or flow collection that spans lines anywhere in the file, several documents), a name YAML reads as a number, date or boolean, a file over 1 MiB, not in UTF-8 or with control characters, and an entry that is not a readable regular file. The search stops at such an entry, so the context of a later file is never shown in its place.
+- **Differences from `kubectl`:** slick reads one key and does not validate the rest of the kubeconfig, and it stops at the first file that sets a context without opening the files after it. A file that `kubectl` rejects for another reason (a wrong `kind`, a malformed cluster entry, a broken later file) can therefore still show its context.
+
+At most 32 `KUBECONFIG` entries are read. The name is shown without control, bidirectional-formatting and private-use characters, up to 64 characters.
 
 When no listed file sets a context (or none can be read), the marker falls back to the file name of the first entry, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(󱃾 dev-cluster)`. If that cannot be resolved either, it shows `(󱃾)`.
 

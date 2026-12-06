@@ -417,71 +417,315 @@ const KUBECONFIG_MAX_FILES: usize = 32;
 /// Longest context name shown, in characters.
 const K8S_CONTEXT_MAX_LEN: usize = 64;
 
-/// The value of a YAML scalar on one line, or `None` when it is empty, null
-/// or uses a form this scan does not decode (an escape in double quotes).
-fn yaml_scalar(raw: &str) -> Option<&str> {
-    let raw = raw.trim();
-    let value = match raw.as_bytes() {
-        [b'"', ..] => raw
-            .get(1..)?
-            .split('"')
-            .next()
-            .filter(|value| !value.contains('\\'))?,
-        [b'\'', ..] => raw.get(1..)?.split('\'').next()?,
-        [b'#', ..] => return None,
-        // An unquoted scalar ends where a comment starts.
-        _ => raw.split(" #").next()?.split("\t#").next()?.trim_end(),
-    };
-    (!value.is_empty() && !matches!(value, "null" | "Null" | "NULL" | "~")).then_some(value)
-}
-
-/// The `current-context` of a JSON kubeconfig: the first such key with a
-/// plain string value.
-fn parse_json_current_context(document: &str) -> Option<String> {
-    let (_, rest) = document.split_once("\"current-context\"")?;
-    let rest = rest.trim_start().strip_prefix(':')?;
-    let (value, _) = rest.trim_start().strip_prefix('"')?.split_once('"')?;
-    (!value.is_empty() && !value.contains('\\')).then(|| value.to_string())
-}
-
-/// The `current-context` of a kubeconfig document.
-///
-/// The prompt needs one value and must stay fast, so the file is scanned and
-/// not parsed: in YAML only a `current-context:` key that starts a line is
-/// read (the last one, as YAML keeps the last duplicate), in JSON the first
-/// `"current-context"` key. Rarer YAML forms (flow style, an indented top
-/// level, anchors, several documents) yield `None`, and the caller then shows
-/// the file name.
-fn parse_current_context(kubeconfig: &str) -> Option<String> {
-    let document = kubeconfig.trim_start_matches('\u{feff}');
-    if document.trim_start().starts_with('{') {
-        return parse_json_current_context(document);
-    }
-    let raw = document
-        .lines()
-        .filter_map(|line| {
-            [
-                "current-context:",
-                "\"current-context\":",
-                "'current-context':",
-            ]
-            .iter()
-            .find_map(|key| line.strip_prefix(key))
-            .filter(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
-        })
-        .next_back()?;
-    yaml_scalar(raw).map(str::to_string)
-}
-
 /// What one `KUBECONFIG` entry says about the current context.
+#[derive(Debug, PartialEq, Eq)]
 enum KubeconfigContext {
     /// The file sets this context.
     Found(String),
     /// The file is missing or sets no context: the next entry decides.
     Absent,
-    /// The file could not be read as a kubeconfig (not a regular file, no
-    /// permission, too large): `kubectl` would fail, so no later entry is used.
+    /// The file cannot be read as a kubeconfig (not a regular file, no
+    /// permission, too large, not UTF-8) or is written in a form this scan
+    /// does not read. No context is shown and no later entry is used: a
+    /// wrong name is worse than the file name.
     Unknown,
+}
+
+/// The value of a YAML scalar written on one line. Only plain, unescaped
+/// forms are read; anchors, tags, block scalars, escapes and values that are
+/// not strings are `Unknown`.
+fn yaml_scalar(raw: &str) -> KubeconfigContext {
+    use KubeconfigContext::{Absent, Found, Unknown};
+
+    let raw = raw.trim_matches(BLANKS);
+    let Some(first) = raw.chars().next() else {
+        return Absent;
+    };
+    if first == '#' {
+        return Absent;
+    }
+    if first == '"' || first == '\'' {
+        let Some((value, rest)) = raw.get(1..).and_then(|body| body.split_once(first)) else {
+            return Unknown;
+        };
+        // After the closing quote only a comment may follow; `''` and `\` are
+        // escapes, which are not decoded.
+        let comment = rest.trim_start_matches(BLANKS);
+        let rest_is_comment =
+            comment.is_empty() || (comment.starts_with('#') && comment.len() < rest.len());
+        if !rest_is_comment || value.contains('\\') || value.chars().any(char::is_control) {
+            return Unknown;
+        }
+        return if value.is_empty() {
+            Absent
+        } else {
+            Found(value.to_string())
+        };
+    }
+
+    // An unquoted scalar ends where a comment starts.
+    let end = [raw.find(" #"), raw.find("\t#")]
+        .into_iter()
+        .flatten()
+        .min()
+        .unwrap_or(raw.len());
+    let value = raw.get(..end).unwrap_or(raw).trim_end_matches(BLANKS);
+    if matches!(value, "null" | "Null" | "NULL" | "~") {
+        return Absent;
+    }
+    let lowercase = value.to_ascii_lowercase();
+    // YAML reads these as numbers, dates or booleans, which `kubectl` rejects.
+    let digits = lowercase.trim_start_matches(['+', '-']);
+    let radix_number = ["0x", "0o", "0b"].iter().any(|prefix| {
+        digits
+            .strip_prefix(prefix)
+            .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_hexdigit() || c == '_'))
+    });
+    let decimal_number = first.is_ascii_digit()
+        && value.matches('.').count() <= 1
+        && lowercase
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '_' | '.' | ':' | 'e' | '+' | '-'));
+    let not_a_string = radix_number
+        || decimal_number
+        || value.parse::<f64>().is_ok()
+        || matches!(
+            lowercase.as_str(),
+            "true" | "false" | "yes" | "no" | "on" | "off" | "y" | "n" | ".inf" | ".nan"
+        );
+    let plain = (first.is_alphanumeric() || matches!(first, '_' | '.' | '/'))
+        && !value.contains(": ")
+        && !value.ends_with(':')
+        && !value.chars().any(char::is_control);
+    if plain && !not_a_string {
+        Found(value.to_string())
+    } else {
+        Unknown
+    }
+}
+
+/// A JSON kubeconfig: only its top-level `current-context` is read.
+#[derive(serde::Deserialize)]
+struct JsonKubeconfig {
+    #[serde(rename = "current-context", default)]
+    current_context: Option<String>,
+}
+
+fn parse_json_current_context(document: &str) -> KubeconfigContext {
+    match serde_json::from_str::<JsonKubeconfig>(document) {
+        Ok(JsonKubeconfig {
+            current_context: Some(context),
+        }) if !context.is_empty() => KubeconfigContext::Found(context),
+        Ok(_) => KubeconfigContext::Absent,
+        // Not JSON, a value that is not a string, or the key given twice.
+        Err(_) => KubeconfigContext::Unknown,
+    }
+}
+
+const BLANKS: [char; 2] = [' ', '\t'];
+
+/// The text after the quoted scalar that `text` starts with, or `None` when
+/// its closing quote is not on this line.
+fn after_quoted(text: &str) -> Option<&str> {
+    let mut characters = text.char_indices();
+    let (_, quote) = characters.next()?;
+    while let Some((index, character)) = characters.next() {
+        if character == '\\' && quote == '"' {
+            characters.next();
+        } else if character == quote {
+            let rest = text.get(index + character.len_utf8()..)?;
+            // `''` is an escaped quote inside single quotes.
+            if quote == '\'' && rest.starts_with('\'') {
+                characters.next();
+            } else {
+                return Some(rest);
+            }
+        }
+    }
+    None
+}
+
+/// Whether the flow collection that `text` starts with ends on this line.
+fn flow_closed(text: &str) -> bool {
+    let mut depth = 0_usize;
+    let mut rest = text;
+    while let Some(character) = rest.chars().next() {
+        match character {
+            '"' | '\'' => {
+                let Some(after) = after_quoted(rest) else {
+                    return false;
+                };
+                rest = after;
+                continue;
+            }
+            '{' | '[' => depth = depth.saturating_add(1),
+            '}' | ']' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+        rest = rest.get(character.len_utf8()..).unwrap_or_default();
+    }
+    false
+}
+
+/// Whether a line, at any depth, starts a quoted scalar or a flow collection
+/// that does not end on it, or ends one. The other lines of such a value may
+/// start at the first column, where they would be taken for top-level keys,
+/// so a document with one is not read at all.
+fn spans_several_lines(line: &str) -> bool {
+    let mut text = line.trim_start_matches(BLANKS);
+    if text.starts_with(['}', ']']) {
+        return true;
+    }
+    // List item markers.
+    while let Some(rest) = text
+        .strip_prefix('-')
+        .filter(|rest| rest.is_empty() || rest.starts_with(BLANKS))
+    {
+        text = rest.trim_start_matches(BLANKS);
+    }
+    // A key and its value, or a lone value.
+    for _ in 0..2 {
+        // Tags and anchors come before the value they apply to.
+        while text.starts_with(['!', '&']) {
+            text = text
+                .split_once(BLANKS)
+                .map_or("", |(_, rest)| rest.trim_start_matches(BLANKS));
+        }
+        match text.chars().next() {
+            Some('"' | '\'') => {
+                let Some(after) = after_quoted(text) else {
+                    return true;
+                };
+                // A quoted key: look at its value next.
+                let Some(value) = after.trim_start_matches(BLANKS).strip_prefix(':') else {
+                    return false;
+                };
+                text = value.trim_start_matches(BLANKS);
+            }
+            Some('{' | '[') => return !flow_closed(text),
+            _ => {
+                let Some((_, value)) = text.split_once(": ").or_else(|| text.split_once(":\t"))
+                else {
+                    return false;
+                };
+                text = value.trim_start_matches(BLANKS);
+            }
+        }
+    }
+    false
+}
+
+/// Splits a top-level `key: value` line into its key and the text after the
+/// colon. `None` for anything else: such a line is not a plain mapping entry
+/// (an anchor, a tag, an explicit `? key`, a bare word, `key:value`).
+fn top_level_entry(line: &str) -> Option<(&str, &str)> {
+    let first = line.chars().next()?;
+    let (key, rest) = if first == '"' || first == '\'' {
+        let (key, rest) = line.get(1..)?.split_once(first)?;
+        (!key.contains('\\')).then_some((key, rest))?
+    } else {
+        let end = line
+            .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/')))
+            .unwrap_or(line.len());
+        (end > 0).then(|| line.split_at(end))?
+    };
+    let value = rest.trim_start_matches([' ', '\t']).strip_prefix(':')?;
+    (value.is_empty() || value.starts_with([' ', '\t'])).then_some((key, value))
+}
+
+fn parse_yaml_current_context(document: &str) -> KubeconfigContext {
+    use KubeconfigContext::{Absent, Unknown};
+
+    let is_content = |line: &&str| {
+        let text = line.trim_start_matches(BLANKS);
+        !text.is_empty() && !text.starts_with('#')
+    };
+    // Only YAML's own blanks are trimmed: other whitespace belongs to a name.
+    let mut lines = document
+        .lines()
+        .map(|line| line.trim_end_matches([' ', '\t', '\r']))
+        .filter(is_content);
+    let mut result = Absent;
+    let mut first = true;
+    let mut document_marker = false;
+    // A list at the first column belongs to the key above it, if that key
+    // has no value of its own.
+    let mut list_allowed = false;
+
+    while let Some(line) = lines.next() {
+        if first {
+            if line == "---" && !document_marker {
+                document_marker = true;
+                continue;
+            }
+            first = false;
+            // An indented top level is valid YAML, but then no key starts a line.
+            if line.starts_with([' ', '\t']) {
+                return Unknown;
+            }
+        }
+        if spans_several_lines(line) {
+            return Unknown;
+        }
+        if line.starts_with(BLANKS) || (list_allowed && line.starts_with('-')) {
+            continue;
+        }
+        // Anything but `key: value` at the first column: a second document,
+        // a directive, a merge key, a stray word, or the end of a value that
+        // spans lines.
+        let Some((key, raw)) = top_level_entry(line) else {
+            return Unknown;
+        };
+        if key == "<<" {
+            return Unknown;
+        }
+        let value = raw.trim_start_matches(BLANKS);
+        list_allowed = value.is_empty() || value.starts_with('#');
+        if key != "current-context" {
+            continue;
+        }
+        // An indented next line continues the value or nests under the key.
+        let continued = lines
+            .clone()
+            .next()
+            .is_some_and(|next| next.starts_with([' ', '\t']));
+        if continued {
+            return Unknown;
+        }
+        // The last duplicate wins, as `kubectl` reads it.
+        result = yaml_scalar(raw);
+        if result == Unknown {
+            return Unknown;
+        }
+    }
+    result
+}
+
+/// The `current-context` of a kubeconfig document.
+///
+/// The prompt needs one value and must stay fast, so YAML is scanned and not
+/// parsed: only a `current-context:` key that starts a line is read, with a
+/// plain or simply quoted value on the same line, which is how `kubectl`
+/// writes it. JSON is parsed. Every other form (flow style, an indented top
+/// level, anchors, escapes, several documents) is `Unknown`, and the caller
+/// then shows the file name.
+fn parse_current_context(kubeconfig: &str) -> KubeconfigContext {
+    let document = kubeconfig.trim_start_matches('\u{feff}');
+    // kubectl rejects control characters, even in a comment.
+    let control =
+        |character: char| character.is_control() && !matches!(character, '\n' | '\r' | '\t');
+    if document.chars().any(control) {
+        KubeconfigContext::Unknown
+    } else if document.starts_with('{') {
+        parse_json_current_context(document)
+    } else {
+        parse_yaml_current_context(document)
+    }
 }
 
 /// Opens `path` only if it is a regular file, without ever blocking: a FIFO
@@ -515,8 +759,8 @@ fn kubeconfig_context(path: &str) -> KubeconfigContext {
     if read.is_err() || too_large {
         return KubeconfigContext::Unknown;
     }
-    parse_current_context(&String::from_utf8_lossy(&content))
-        .map_or(KubeconfigContext::Absent, KubeconfigContext::Found)
+    // kubectl rejects a file that is not UTF-8.
+    std::str::from_utf8(&content).map_or(KubeconfigContext::Unknown, parse_current_context)
 }
 
 /// The context `kubectl` would use for `KUBECONFIG`: the first
@@ -735,10 +979,10 @@ mod tests {
     #![allow(clippy::expect_used)]
 
     use super::{
-        K8S_CONTEXT_MAX_LEN, KUBECONFIG_MAX_BYTES, display_k8s_context, format_context_marker,
-        get_aws_label_from_env_vars, get_devpod_name_from_env_vars, get_k8s_label_from_kubeconfig,
-        get_toolbox_name_from_paths, parse_current_context, parse_pyenv_name, parse_toolbox_name,
-        parse_virtual_env_name, strip_pipenv_hash_suffix,
+        K8S_CONTEXT_MAX_LEN, KUBECONFIG_MAX_BYTES, KubeconfigContext, display_k8s_context,
+        format_context_marker, get_aws_label_from_env_vars, get_devpod_name_from_env_vars,
+        get_k8s_label_from_kubeconfig, get_toolbox_name_from_paths, parse_current_context,
+        parse_pyenv_name, parse_toolbox_name, parse_virtual_env_name, strip_pipenv_hash_suffix,
     };
     use super::{
         agent_name_from_ai_agent, agent_symbol_for, format_python_marker, format_symbol_marker,
@@ -1140,51 +1384,189 @@ mod tests {
 
     #[test]
     fn test_parse_current_context_reads_the_top_level_key() {
+        let found = |name: &str| KubeconfigContext::Found(name.to_string());
         for (kubeconfig, expected) in [
             (
                 "apiVersion: v1\ncurrent-context: dev\nkind: Config\n",
-                Some("dev"),
+                found("dev"),
             ),
-            ("current-context: \"quoted name\"\n", Some("quoted name")),
-            ("current-context: 'single'  # note\n", Some("single")),
-            ("current-context: dev # the dev cluster\n", Some("dev")),
-            ("current-context:   spaced  \r\n", Some("spaced")),
+            ("---\ncurrent-context: dev\n", found("dev")),
+            ("current-context: \"quoted name\"\n", found("quoted name")),
+            ("current-context: 'single'  # note\n", found("single")),
+            ("current-context: dev # the dev cluster\n", found("dev")),
+            ("current-context: dev\t# tab comment\n", found("dev")),
+            ("current-context:   spaced  \r\n", found("spaced")),
+            ("current-context : dev\n", found("dev")),
             (
-                "{\n  \"current-context\": \"json-ctx\",\n  \"kind\": \"Config\"\n}",
-                Some("json-ctx"),
+                "current-context: admin@fi-prod-01\n",
+                found("admin@fi-prod-01"),
             ),
-            ("\u{feff}current-context: bom\n", Some("bom")),
-            ("\"current-context\": quoted-key\n", Some("quoted-key")),
-            ("current-context: dev\t# tab comment\n", Some("dev")),
-            // The last duplicate wins, as in YAML.
+            (
+                "current-context: arn:aws:eks:eu-central-1:123456789012:cluster/prod\n",
+                found("arn:aws:eks:eu-central-1:123456789012:cluster/prod"),
+            ),
+            ("\u{feff}current-context: bom\n", found("bom")),
+            // Names that only look like numbers, and balanced flow values.
+            ("current-context: 10.0.0.1\n", found("10.0.0.1")),
+            ("current-context: 1password\n", found("1password")),
+            ("preferences: {}\ncurrent-context: dev\n", found("dev")),
+            (
+                "clusters:\n- name: bob's\ncurrent-context: dev\n",
+                found("dev"),
+            ),
+            ("\"current-context\": quoted-key\n", found("quoted-key")),
+            ("'current-context': dev\n", found("dev")),
+            // Quotes and braces that end on their line, or sit in a comment.
+            (
+                "x:\n  y: \"a \\\" b\" # \"\n  z: 'it''s'\n  w: {a: [1, 2]} # {\ncurrent-context: dev\n",
+                found("dev"),
+            ),
+            (
+                "users:\n- name: bob's\n  args: [\"a\", 'b']\ncurrent-context: dev\n",
+                found("dev"),
+            ),
+            (
+                "clusters: # all\n- name: a\n  cluster: {}\n- name: b\ncurrent-context: dev\n",
+                found("dev"),
+            ),
+            // A quoted null is a string.
+            ("current-context: \"null\"\n", found("null")),
+            // The last duplicate wins, as kubectl reads it.
             (
                 "current-context: dev\ncurrent-context: prod\n",
-                Some("prod"),
+                found("prod"),
             ),
-            ("current-context: dev\ncurrent-context: null\n", None),
+            (
+                "current-context: dev\ncurrent-context: null\n",
+                KubeconfigContext::Absent,
+            ),
+            // JSON is parsed: only the top-level key counts.
+            (
+                "{\n  \"current-context\": \"json-ctx\",\n  \"kind\": \"Config\"\n}",
+                found("json-ctx"),
+            ),
             (
                 "{\"kind\":\"Config\",\"current-context\":\"one-line\"}",
-                Some("one-line"),
+                found("one-line"),
             ),
-            // Null, a comment, or a form the scan does not decode.
-            ("current-context: null\n", None),
-            ("current-context: ~\n", None),
-            ("current-context: # absent\n", None),
-            ("current-context: \"a\\\"b\"\n", None),
-            ("current-context:dev\n", None),
-            ("data: |\n  \"current-context\": inside-a-block\n", None),
-            ("{\"current-context\": null}", None),
+            (
+                "{\"preferences\":{\"current-context\":\"nested\"},\"current-context\":\"top\"}",
+                found("top"),
+            ),
+            (
+                "{\"preferences\":{\"current-context\":\"nested\"}}",
+                KubeconfigContext::Absent,
+            ),
+            ("{\"current-context\": null}", KubeconfigContext::Absent),
+            ("{\"current-context\": \"\"}", KubeconfigContext::Absent),
             // Unset, empty, or only present as a nested key or a longer one.
-            ("kind: Config\n", None),
-            ("current-context: \"\"\n", None),
-            ("current-context:\n", None),
-            ("contexts:\n- context:\n    current-context: nested\n", None),
-            ("current-context-backup: old\n", None),
-            ("", None),
+            ("kind: Config\n", KubeconfigContext::Absent),
+            ("current-context: null\n", KubeconfigContext::Absent),
+            ("current-context: ~\n", KubeconfigContext::Absent),
+            ("current-context: # absent\n", KubeconfigContext::Absent),
+            ("current-context: \"\"\n", KubeconfigContext::Absent),
+            ("current-context:\n", KubeconfigContext::Absent),
+            (
+                "current-context:\nkind: Config\n",
+                KubeconfigContext::Absent,
+            ),
+            (
+                "contexts:\n- context:\n    current-context: nested\n",
+                KubeconfigContext::Absent,
+            ),
+            ("current-context-backup: old\n", KubeconfigContext::Absent),
+            (
+                "data: |\n  \"current-context\": inside-a-block\n",
+                KubeconfigContext::Absent,
+            ),
+            ("", KubeconfigContext::Absent),
         ] {
             assert_eq!(
-                parse_current_context(kubeconfig).as_deref(),
+                parse_current_context(kubeconfig),
                 expected,
+                "{kubeconfig:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_parse_current_context_refuses_forms_it_cannot_read() {
+        // Each of these would give a wrong name, or hide the context from a
+        // later file, if it were read as "dev" or as unset.
+        for kubeconfig in [
+            // Escapes, anchors, aliases, tags and block scalars.
+            "current-context: \"a\\\"b\"\n",
+            "current-context: 'dev''prod'\n",
+            "current-context: 'dev' trailing\n",
+            "current-context: \"unterminated\n",
+            "current-context: &ctx dev\n",
+            "current-context: *ctx\n",
+            "current-context: !!str dev\n",
+            "current-context: |-\n  dev\n",
+            "current-context: >\n  dev\n",
+            // A value on the next line, or continued there.
+            "current-context:\n  dev\n",
+            "current-context: dev\n  prod\n",
+            // Not a string, or not a mapping entry.
+            "current-context: 123\n",
+            "current-context: true\n",
+            "current-context: 0x1F\n",
+            "current-context: 0o7\n",
+            "current-context: 1_000\n",
+            "current-context: 1e3\n",
+            "current-context: .5\n",
+            "current-context: 2026-12-06\n",
+            "current-context: .inf\n",
+            "current-context: Yes\n",
+            "current-context: {name: dev}\n",
+            "current-context: [dev]\n",
+            "current-context: a: b\n",
+            "current-context:dev\n",
+            "current-context\n",
+            // Several documents, a directive, a merge key, an indented top level.
+            "current-context: dev\n---\ncurrent-context: prod\n",
+            "kind: Config\n---\ncurrent-context: prod\n",
+            "---\n---\ncurrent-context: prod\n",
+            "current-context: dev\n...\n",
+            "%YAML 1.2\n---\ncurrent-context: dev\n",
+            "base: &base\n  current-context: dev\n<<: *base\n",
+            "  apiVersion: v1\n  current-context: dev\n",
+            "---\n  current-context: dev\n",
+            // An explicit key, and values that span lines at the first column.
+            "? current-context\n: dev\n",
+            "x: {\ncurrent-context: dev\n}\n",
+            "x: \"\ncurrent-context: dev\n\"\n",
+            "x: [\ncurrent-context: dev\n]\n",
+            // Not a mapping of plain keys.
+            "- a\n- b\n",
+            "just a string\n",
+            "current-context: dev\n- a\n",
+            "current-context: dev\nkind\n",
+            "&a current-context: dev\n",
+            "!!str current-context: dev\n",
+            "[\"current-context\"]",
+            // A quoted value or a flow collection, at any depth, that goes on
+            // at the first column of a later line.
+            "current-context: real\npreferences:\n  note: \"open\ncurrent-context: fake #\"\n",
+            "current-context: real\nx:\n  - 'open\ncurrent-context: fake #'\n",
+            "current-context: real\nx:\n  y: \"a \\\" b\ncurrent-context: fake #\"\n",
+            "current-context: real\nx:\n  y: !!str \"open\ncurrent-context: fake #\"\n",
+            "current-context: real\nx:\n  \"k\": {a: [1,\ncurrent-context: fake\n  ]}\n",
+            "current-context: real\nx:\n\ty: \"open\ncurrent-context: fake #\"\n",
+            // Whitespace before JSON, a control character, a name in
+            // whitespace that is not YAML's.
+            " \r\n\t{\"current-context\":\"real\"}",
+            "# bell \u{7}\ncurrent-context: dev\n",
+            "current-context: \u{a0}prod\u{a0}\n",
+            // JSON that is invalid, repeats the key, or gives another type.
+            "{\"current-context\": \"dev\"",
+            "{\"current-context\":\"dev\",\"current-context\":\"prod\"}",
+            "{\"current-context\": 1}",
+            "{current-context: dev}",
+        ] {
+            assert_eq!(
+                parse_current_context(kubeconfig),
+                KubeconfigContext::Unknown,
                 "{kubeconfig:?}"
             );
         }
@@ -1284,18 +1666,27 @@ mod tests {
             Some("k8s directory".to_string())
         );
 
-        // Invalid UTF-8 elsewhere in the file does not hide the context.
+        // kubectl rejects a file that is not UTF-8, and so does slick.
         let binary = path("binary");
         fs::write(&binary, b"note: \xff\xfe\ncurrent-context: dev\n").expect("write binary");
         assert_eq!(
-            get_k8s_label_from_kubeconfig(&binary, false),
-            Some("k8s dev".to_string())
+            get_k8s_label_from_kubeconfig(&format!("{binary}:{prod}"), false),
+            Some("k8s binary".to_string())
+        );
+
+        // A form the scan does not read is not taken for "no context": the
+        // context of a later file would be the wrong one.
+        let indented = path("indented");
+        fs::write(&indented, "  current-context: dev\n").expect("write indented");
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&format!("{indented}:{prod}"), false),
+            Some("k8s indented".to_string())
         );
 
         // Entries are used as written: a trailing space names another file.
         assert_eq!(
-            get_k8s_label_from_kubeconfig(&format!("{prod} :{binary}"), false),
-            Some("k8s dev".to_string())
+            get_k8s_label_from_kubeconfig(&format!("{prod} :{prod}"), false),
+            Some("k8s prod".to_string())
         );
     }
 

@@ -46,11 +46,16 @@ slick_prompt_install_widget zle-keymap-select slick_prompt_zle_keymap_select sli
 slick_prompt_install_widget zle-line-init slick_prompt_zle_line_init slick_prompt_original_zle_line_init
 slick_prompt_install_widget accept-line slick_prompt_accept_line slick_prompt_original_accept_line
 
+# Set only for the one render inside slick_prompt_set_prompt; an inherited
+# value would make a direct slick_prompt_render call replace the shell.
+unset slick_prompt_render_exec
+
 # Global variables
 typeset -g slick_prompt_data
 typeset -g slick_prompt_fd
 typeset -g slick_prompt_timestamp
 typeset -g slick_prompt_elapsed
+typeset -g slick_prompt_now
 typeset -gi slick_prompt_exit_status=${slick_prompt_exit_status:-0}
 typeset -gi slick_prompt_dollar_psvar_index=${slick_prompt_dollar_psvar_index:-0}
 typeset -gi slick_prompt_backtick_psvar_index=${slick_prompt_backtick_psvar_index:-0}
@@ -103,16 +108,23 @@ function slick_prompt_transient_enabled {
     [[ "${SLICK_PROMPT_TRANSIENT:-1}" != "0" ]] && ! slick_prompt_plain_enabled
 }
 
-function slick_prompt_rfc3339_timestamp {
-    local timestamp
+# Sets slick_prompt_now to the current time. Callers read that variable
+# instead of capturing output, which would fork a subshell on every command
+# line. It is not REPLY: widgets chained after slick's may use that.
+function slick_prompt_set_timestamp {
+    emulate -L zsh
 
     if [[ "${SLICK_PROMPT_SHORT_TIMESTAMP:-0}" == "1" ]]; then
-        strftime -s timestamp '%H:%M:%S' $EPOCHSECONDS
-        print -r -- "$timestamp"
+        strftime -s slick_prompt_now '%H:%M:%S' $EPOCHSECONDS
     else
-        strftime -s timestamp '%Y-%m-%dT%H:%M:%S%z' $EPOCHSECONDS
-        print -r -- "${timestamp[1,-3]}:${timestamp[-2,-1]}"
+        strftime -s slick_prompt_now '%Y-%m-%dT%H:%M:%S%z' $EPOCHSECONDS
+        slick_prompt_now="${slick_prompt_now[1,-3]}:${slick_prompt_now[-2,-1]}"
     fi
+}
+
+function slick_prompt_rfc3339_timestamp {
+    slick_prompt_set_timestamp
+    print -r -- "$slick_prompt_now"
 }
 
 function slick_prompt_render {
@@ -142,6 +154,17 @@ function slick_prompt_render {
         fi
     fi
 
+    # slick_prompt_set_prompt calls this inside a command substitution, whose
+    # subshell has nothing left to do: replace it with slick and save a fork.
+    # The variable holds the subshell level of that caller, so this happens
+    # only in a subshell below it and never in the shell that set it.
+    if [[ "${slick_prompt_render_exec:-}" == <-> ]] && (( ZSH_SUBSHELL > slick_prompt_render_exec )); then
+        _SLICK_PROMPT_PSVAR_DOLLAR="$slick_prompt_dollar_psvar_index" \
+        _SLICK_PROMPT_PSVAR_BACKTICK="$slick_prompt_backtick_psvar_index" \
+        _SLICK_PROMPT_PSVAR_BACKSLASH="$slick_prompt_backslash_psvar_index" \
+            exec "${args[@]}"
+    fi
+
     _SLICK_PROMPT_PSVAR_DOLLAR="$slick_prompt_dollar_psvar_index" \
     _SLICK_PROMPT_PSVAR_BACKTICK="$slick_prompt_backtick_psvar_index" \
     _SLICK_PROMPT_PSVAR_BACKSLASH="$slick_prompt_backslash_psvar_index" \
@@ -150,7 +173,8 @@ function slick_prompt_render {
 
 function slick_prompt_set_prompt {
     slick_prompt_install_literal_psvars
-    PROMPT=$(slick_prompt_render "$@")
+    local level=$ZSH_SUBSHELL
+    PROMPT=$(slick_prompt_render_exec=$level slick_prompt_render "$@")
 }
 
 function slick_prompt_refresh {
@@ -217,7 +241,8 @@ function slick_prompt_accept_line {
 
     if slick_prompt_transient_enabled; then
         transient=1
-        transient_timestamp=$(slick_prompt_rfc3339_timestamp)
+        slick_prompt_set_timestamp
+        transient_timestamp=$slick_prompt_now
         slick_prompt_set_prompt "$slick_prompt_exit_status" 1 "$transient_timestamp"
         zle reset-prompt
     fi

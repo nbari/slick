@@ -211,7 +211,7 @@ pub fn build_prompt_fast(repo: &Repository) -> Prompt {
         prompt.staged = staged;
     }
 
-    // git stash (instant - one reflog read)
+    // git stash (fast - one reflog read, linear in the number of stashes)
     prompt.stash = stash_count(repo);
 
     prompt

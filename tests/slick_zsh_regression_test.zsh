@@ -93,6 +93,21 @@ DYNAMIC_COMMAND_PROMPT=$(slick_prompt_render 0)
 unset KEYMAP
 export SLICK_PROMPT_CURSOR_SHAPE=''
 
+# Rendering replaces its subshell with slick only inside slick_prompt_set_prompt:
+# a direct call must return to this shell, and the switch must not leak.
+slick_prompt_render 0 >/dev/null || die "a direct render should succeed"
+DIRECT_RENDER_RETURNED=1
+slick_prompt_set_prompt 0
+[[ "$DIRECT_RENDER_RETURNED" == 1 && -n "$PROMPT" ]] || die "set_prompt should render in a subshell"
+[[ -z "${slick_prompt_render_exec-}" ]] || die "the exec switch leaked into the shell"
+[[ "$PROMPT" == "$(slick_prompt_render 0)" ]] || die "both render paths should give the same prompt"
+# The switch set by a user, to any value, must not make a direct call replace this shell.
+for slick_prompt_render_exec in 1 0 '' x; do
+    export slick_prompt_render_exec
+    slick_prompt_render 0 >/dev/null || die "a direct render should succeed with the switch set"
+done
+unset slick_prompt_render_exec
+
 unsetopt promptsubst
 slick_prompt_set_prompt 0
 [[ "${options[promptsubst]}" == off ]] || die "rendering should preserve PROMPT_SUBST-off state"
@@ -233,6 +248,14 @@ SLICK_PROMPT_SHORT_TIMESTAMP=1
 TIMESTAMP_OUTPUT=$(slick_prompt_rfc3339_timestamp)
 [[ "$TIMESTAMP_OUTPUT" == <->:<->:<-> ]] || die "short timestamp should use HH:MM:SS"
 [[ "$TIMESTAMP_OUTPUT" != *T* ]] || die "short timestamp should not use RFC3339"
+REPLY='caller-value'
+slick_prompt_set_timestamp
+[[ "$slick_prompt_now" == <->:<->:<-> ]] || die "set_timestamp should store the short timestamp"
+SLICK_PROMPT_SHORT_TIMESTAMP=0
+slick_prompt_set_timestamp
+[[ "$slick_prompt_now" == <->-<->-<->T<->:<->:<->[+-]<->:<-> ]] || die "set_timestamp should store RFC3339: $slick_prompt_now"
+[[ "$REPLY" == 'caller-value' ]] || die "the timestamp helpers must leave REPLY to other widgets"
+SLICK_PROMPT_SHORT_TIMESTAMP=1
 
 # An unchanged async payload must not render or repaint again, and skipping it
 # must leave the elapsed time alone until the stream ends.
