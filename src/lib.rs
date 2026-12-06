@@ -53,7 +53,9 @@ struct EnvDefaults {
     symbol: String,
     symbol_color: String,
     time_elapsed_color: String,
+    time_elapsed_symbol: String,
     transient: String,
+    transient_timestamp_color: String,
     toolbox_color: String,
     toolbox_symbol: String,
     vicmd_color: String,
@@ -65,83 +67,94 @@ struct EnvDefaults {
 
 impl EnvDefaults {
     fn new() -> Self {
+        // `SLICK_PROMPT_THEME=classic` restores the defaults used before the
+        // truecolor palette and the Nerd Font symbols.
+        let classic = env::var("SLICK_PROMPT_THEME")
+            .is_ok_and(|theme| theme.trim().eq_ignore_ascii_case("classic"));
+        let themed = |modern: &'static str, classic_value: &'static str| {
+            if classic { classic_value } else { modern }
+        };
+        let var = get_env_var_or;
         Self {
-            agent_color: env::var("SLICK_PROMPT_AGENT_COLOR").unwrap_or_else(|_| "7".into()),
-            agent_symbol: env::var("SLICK_PROMPT_AGENT_SYMBOL").unwrap_or_else(|_| "🤖".into()),
+            agent_color: var("SLICK_PROMPT_AGENT_COLOR", themed("#A9B1D6", "7")),
+            agent_symbol: var("SLICK_PROMPT_AGENT_SYMBOL", "🤖"),
             agent_symbols: env::var("SLICK_PROMPT_AGENT_SYMBOLS").unwrap_or_default(),
-            plain: env::var("SLICK_PROMPT_PLAIN").unwrap_or_else(|_| "auto".into()),
-            aws_color: env::var("SLICK_PROMPT_AWS_COLOR").unwrap_or_else(|_| "7".into()),
-            aws_symbol: env::var("SLICK_PROMPT_AWS_SYMBOL").unwrap_or_else(|_| "☁".into()),
-            cmd_max_exec_time: env::var("SLICK_PROMPT_CMD_MAX_EXEC_TIME")
-                .unwrap_or_else(|_| "5".into()),
-            cursor_shape: env::var("SLICK_PROMPT_CURSOR_SHAPE")
-                .unwrap_or_else(|_| "dynamic".into()),
-            devpod_color: env::var("SLICK_PROMPT_DEVPOD_COLOR").unwrap_or_else(|_| "7".into()),
-            devpod_symbol: env::var("SLICK_PROMPT_DEVPOD_SYMBOL").unwrap_or_else(|_| "".into()),
-            ansible_color: env::var("SLICK_PROMPT_ANSIBLE_COLOR").unwrap_or_else(|_| "7".into()),
-            ansible_symbol: env::var("SLICK_PROMPT_ANSIBLE_SYMBOL").unwrap_or_else(|_| "🅰".into()),
-            k8s_color: env::var("SLICK_PROMPT_K8S_COLOR").unwrap_or_else(|_| "7".into()),
-            k8s_symbol: env::var("SLICK_PROMPT_K8S_SYMBOL").unwrap_or_else(|_| "⎈".into()),
-            error_color: env::var("SLICK_PROMPT_ERROR_COLOR").unwrap_or_else(|_| "196".into()),
-            git_action_color: env::var("SLICK_PROMPT_GIT_ACTION_COLOR")
-                .unwrap_or_else(|_| "3".into()),
-            git_auth_color: env::var("SLICK_PROMPT_GIT_AUTH_COLOR")
-                .unwrap_or_else(|_| "red".into()),
-            git_auth_symbol: env::var("SLICK_PROMPT_GIT_AUTH_SYMBOL")
-                .unwrap_or_else(|_| "🔒".into()),
-            git_branch_color: env::var("SLICK_PROMPT_GIT_BRANCH_COLOR")
-                .unwrap_or_else(|_| "3".into()),
-            git_branch_symbol: env::var("SLICK_PROMPT_GIT_BRANCH_SYMBOL")
-                .unwrap_or_else(|_| "".into()),
-            git_branch_symbol_color: env::var("SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR")
-                .unwrap_or_else(|_| "2".into()),
-            git_fetch: env::var("SLICK_PROMPT_GIT_FETCH").unwrap_or_else(|_| "1".into()),
-            git_fetch_interval: env::var("SLICK_PROMPT_GIT_FETCH_INTERVAL")
-                .unwrap_or_else(|_| "60".into()),
-            git_fetch_timeout: env::var("SLICK_PROMPT_GIT_FETCH_TIMEOUT")
-                .unwrap_or_else(|_| "5".into()),
+            plain: var("SLICK_PROMPT_PLAIN", "auto"),
+            aws_color: var("SLICK_PROMPT_AWS_COLOR", themed("#FF9900", "7")),
+            aws_symbol: var("SLICK_PROMPT_AWS_SYMBOL", themed("\u{f0e0f}", "\u{2601}")),
+            cmd_max_exec_time: var("SLICK_PROMPT_CMD_MAX_EXEC_TIME", "5"),
+            cursor_shape: var("SLICK_PROMPT_CURSOR_SHAPE", "dynamic"),
+            devpod_color: var("SLICK_PROMPT_DEVPOD_COLOR", themed("#B4A7FF", "7")),
+            devpod_symbol: var("SLICK_PROMPT_DEVPOD_SYMBOL", ""),
+            ansible_color: var("SLICK_PROMPT_ANSIBLE_COLOR", themed("#FF5F5F", "7")),
+            ansible_symbol: var(
+                "SLICK_PROMPT_ANSIBLE_SYMBOL",
+                themed("\u{f109a}", "\u{1f170}"),
+            ),
+            k8s_color: var("SLICK_PROMPT_K8S_COLOR", themed("#5B8DEF", "7")),
+            k8s_symbol: var("SLICK_PROMPT_K8S_SYMBOL", themed("\u{f10fe}", "\u{2388}")),
+            error_color: var("SLICK_PROMPT_ERROR_COLOR", themed("#FF6B6B", "196")),
+            git_action_color: var("SLICK_PROMPT_GIT_ACTION_COLOR", themed("#EED49F", "3")),
+            git_auth_color: var("SLICK_PROMPT_GIT_AUTH_COLOR", themed("#FF6B6B", "red")),
+            git_auth_symbol: var(
+                "SLICK_PROMPT_GIT_AUTH_SYMBOL",
+                themed("\u{f456}", "\u{1f512}"),
+            ),
+            git_branch_color: var("SLICK_PROMPT_GIT_BRANCH_COLOR", themed("#F4BF75", "3")),
+            git_branch_symbol: var("SLICK_PROMPT_GIT_BRANCH_SYMBOL", ""),
+            git_branch_symbol_color: var(
+                "SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR",
+                themed("#A6DA95", "2"),
+            ),
+            git_fetch: var("SLICK_PROMPT_GIT_FETCH", "1"),
+            git_fetch_interval: var("SLICK_PROMPT_GIT_FETCH_INTERVAL", "60"),
+            git_fetch_timeout: var("SLICK_PROMPT_GIT_FETCH_TIMEOUT", "5"),
             git_main_branch_color: env::var("SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR")
                 .or_else(|_| env::var("SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR"))
-                .unwrap_or_else(|_| "160".into()),
-            git_offline_color: env::var("SLICK_PROMPT_GIT_OFFLINE_COLOR")
-                .unwrap_or_else(|_| "3".into()),
-            git_offline_symbol: env::var("SLICK_PROMPT_GIT_OFFLINE_SYMBOL")
-                .unwrap_or_else(|_| "\u{26a0}".into()),
-            git_remote_color: env::var("SLICK_PROMPT_GIT_REMOTE_COLOR")
-                .unwrap_or_else(|_| "6".into()),
-            git_remote_ahead: env::var("SLICK_PROMPT_GIT_REMOTE_AHEAD")
-                .unwrap_or_else(|_| "\u{21e1}".into()),
-            git_remote_behind: env::var("SLICK_PROMPT_GIT_REMOTE_BEHIND")
-                .unwrap_or_else(|_| "\u{21e3}".into()),
-            git_staged_color: env::var("SLICK_PROMPT_GIT_STAGED_COLOR")
-                .unwrap_or_else(|_| "7".into()),
-            git_status_color: env::var("SLICK_PROMPT_GIT_STATUS_COLOR")
-                .unwrap_or_else(|_| "5".into()),
-            git_uname_color: env::var("SLICK_PROMPT_GIT_UNAME_COLOR")
-                .unwrap_or_else(|_| "8".into()),
-            non_breaking_space: env::var("SLICK_PROMPT_NON_BREAKING_SPACE")
-                .unwrap_or_else(|_| "\u{a0}".into()),
-            path_color: env::var("SLICK_PROMPT_PATH_COLOR").unwrap_or_else(|_| "74".into()),
-            python_env_color: env::var("SLICK_PROMPT_PYTHON_ENV_COLOR")
-                .unwrap_or_else(|_| "7".into()),
-            python_env_symbol: env::var("SLICK_PROMPT_PYTHON_ENV_SYMBOL")
-                .unwrap_or_else(|_| "🐍".into()),
-            root_color: env::var("SLICK_PROMPT_ROOT_COLOR").unwrap_or_else(|_| "1".into()),
-            root_symbol: env::var("SLICK_PROMPT_ROOT_SYMBOL").unwrap_or_else(|_| "#".into()),
-            ssh_color: env::var("SLICK_PROMPT_SSH_COLOR").unwrap_or_else(|_| "8".into()),
-            symbol: env::var("SLICK_PROMPT_SYMBOL").unwrap_or_else(|_| "$".into()),
-            symbol_color: env::var("SLICK_PROMPT_SYMBOL_COLOR").unwrap_or_else(|_| "5".into()),
-            time_elapsed_color: env::var("SLICK_PROMPT_TIME_ELAPSED_COLOR")
-                .unwrap_or_else(|_| "3".into()),
-            transient: env::var("SLICK_PROMPT_TRANSIENT").unwrap_or_else(|_| "1".into()),
-            toolbox_color: env::var("SLICK_PROMPT_TOOLBOX_COLOR").unwrap_or_else(|_| "3".into()),
-            toolbox_symbol: env::var("SLICK_PROMPT_TOOLBOX_SYMBOL").unwrap_or_else(|_| "▣".into()),
-            vicmd_color: env::var("SLICK_PROMPT_VICMD_COLOR").unwrap_or_else(|_| "3".into()),
-            vicmd_symbol: env::var("SLICK_PROMPT_VICMD_SYMBOL").unwrap_or_else(|_| ">".into()),
-            short_context: env::var("SLICK_PROMPT_SHORT_CONTEXT").unwrap_or_else(|_| "0".into()),
-            short_path: env::var("SLICK_PROMPT_SHORT_PATH").unwrap_or_else(|_| "0".into()),
-            short_timestamp: env::var("SLICK_PROMPT_SHORT_TIMESTAMP")
-                .unwrap_or_else(|_| "0".into()),
+                .unwrap_or_else(|_| themed("#E5484D", "160").to_string()),
+            git_offline_color: var("SLICK_PROMPT_GIT_OFFLINE_COLOR", themed("#EED49F", "3")),
+            git_offline_symbol: var(
+                "SLICK_PROMPT_GIT_OFFLINE_SYMBOL",
+                themed("\u{f0026}", "\u{26a0}"),
+            ),
+            git_remote_color: var("SLICK_PROMPT_GIT_REMOTE_COLOR", themed("#8BD5CA", "6")),
+            git_remote_ahead: var(
+                "SLICK_PROMPT_GIT_REMOTE_AHEAD",
+                themed("\u{f176}", "\u{21e1}"),
+            ),
+            git_remote_behind: var(
+                "SLICK_PROMPT_GIT_REMOTE_BEHIND",
+                themed("\u{f175}", "\u{21e3}"),
+            ),
+            git_staged_color: var("SLICK_PROMPT_GIT_STAGED_COLOR", themed("#CDD6F4", "7")),
+            git_status_color: var("SLICK_PROMPT_GIT_STATUS_COLOR", themed("#C6A0F6", "5")),
+            git_uname_color: var("SLICK_PROMPT_GIT_UNAME_COLOR", themed("#7C8597", "8")),
+            non_breaking_space: var("SLICK_PROMPT_NON_BREAKING_SPACE", "\u{a0}"),
+            path_color: var("SLICK_PROMPT_PATH_COLOR", themed("#7DBFE8", "74")),
+            python_env_color: var("SLICK_PROMPT_PYTHON_ENV_COLOR", themed("#FFD43B", "7")),
+            python_env_symbol: var(
+                "SLICK_PROMPT_PYTHON_ENV_SYMBOL",
+                themed("\u{f0320}", "\u{1f40d}"),
+            ),
+            root_color: var("SLICK_PROMPT_ROOT_COLOR", themed("#FF6B6B", "1")),
+            root_symbol: var("SLICK_PROMPT_ROOT_SYMBOL", "#"),
+            ssh_color: var("SLICK_PROMPT_SSH_COLOR", themed("#7C8597", "8")),
+            symbol: var("SLICK_PROMPT_SYMBOL", "$"),
+            symbol_color: var("SLICK_PROMPT_SYMBOL_COLOR", themed("#F5BDE6", "5")),
+            time_elapsed_color: var("SLICK_PROMPT_TIME_ELAPSED_COLOR", themed("#EED49F", "3")),
+            time_elapsed_symbol: var("SLICK_PROMPT_TIME_ELAPSED_SYMBOL", themed("\u{f520}", "")),
+            transient: var("SLICK_PROMPT_TRANSIENT", "1"),
+            transient_timestamp_color: themed("#7C8597", "8").to_string(),
+            toolbox_color: var("SLICK_PROMPT_TOOLBOX_COLOR", themed("#7EE6C3", "3")),
+            toolbox_symbol: var(
+                "SLICK_PROMPT_TOOLBOX_SYMBOL",
+                themed("\u{f09ac}", "\u{25a3}"),
+            ),
+            vicmd_color: var("SLICK_PROMPT_VICMD_COLOR", themed("#EED49F", "3")),
+            vicmd_symbol: var("SLICK_PROMPT_VICMD_SYMBOL", ">"),
+            short_context: var("SLICK_PROMPT_SHORT_CONTEXT", "0"),
+            short_path: var("SLICK_PROMPT_SHORT_PATH", "0"),
+            short_timestamp: var("SLICK_PROMPT_SHORT_TIMESTAMP", "0"),
         }
     }
 }
@@ -196,7 +209,10 @@ pub fn get_env(e: &str) -> &str {
         "SLICK_PROMPT_SYMBOL" => &cache.symbol,
         "SLICK_PROMPT_SYMBOL_COLOR" => &cache.symbol_color,
         "SLICK_PROMPT_TIME_ELAPSED_COLOR" => &cache.time_elapsed_color,
+        "SLICK_PROMPT_TIME_ELAPSED_SYMBOL" => &cache.time_elapsed_symbol,
         "SLICK_PROMPT_TRANSIENT" => &cache.transient,
+        // Not a setting: the theme decides it.
+        "TRANSIENT_TIMESTAMP_COLOR" => &cache.transient_timestamp_color,
         "SLICK_PROMPT_TOOLBOX_COLOR" => &cache.toolbox_color,
         "SLICK_PROMPT_TOOLBOX_SYMBOL" => &cache.toolbox_symbol,
         "SLICK_PROMPT_VICMD_COLOR" => &cache.vicmd_color,
@@ -231,12 +247,12 @@ mod tests {
 
     #[test]
     fn test_get_env_returns_default_colors() {
-        assert_eq!(get_env("SLICK_PROMPT_ERROR_COLOR"), "196");
-        assert_eq!(get_env("SLICK_PROMPT_PATH_COLOR"), "74");
-        assert_eq!(get_env("SLICK_PROMPT_GIT_BRANCH_COLOR"), "3");
-        assert_eq!(get_env("SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR"), "2");
-        assert_eq!(get_env("SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR"), "160");
-        assert_eq!(get_env("SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR"), "160");
+        assert_eq!(get_env("SLICK_PROMPT_ERROR_COLOR"), "#FF6B6B");
+        assert_eq!(get_env("SLICK_PROMPT_PATH_COLOR"), "#7DBFE8");
+        assert_eq!(get_env("SLICK_PROMPT_GIT_BRANCH_COLOR"), "#F4BF75");
+        assert_eq!(get_env("SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR"), "#A6DA95");
+        assert_eq!(get_env("SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR"), "#E5484D");
+        assert_eq!(get_env("SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR"), "#E5484D");
     }
 
     #[test]

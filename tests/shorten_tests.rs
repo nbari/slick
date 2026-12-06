@@ -161,7 +161,7 @@ fn test_short_path_preserves_full_context_markers() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(☁ production-high-availability)"));
+    assert!(stdout.contains("(󰸏 production-high-availability)"));
     assert!(stdout.contains(&expected_path));
 }
 
@@ -183,7 +183,7 @@ fn test_short_context_shortens_markers_without_shortening_path() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(☁)"));
+    assert!(stdout.contains("(󰸏)"));
     assert!(!stdout.contains("production-high-availability"));
     assert!(stdout.contains("%~"));
 }

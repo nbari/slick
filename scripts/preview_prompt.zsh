@@ -1,6 +1,7 @@
 #!/usr/bin/env zsh
 
 set -euo pipefail
+setopt extended_glob
 
 ROOT_DIR=${0:A:h:h}
 SLICK_BIN=${SLICK_PREVIEW_BIN:-$ROOT_DIR/target/debug/slick}
@@ -15,9 +16,69 @@ SLICK_PREVIEW_AWS_REGION=${SLICK_PREVIEW_AWS_REGION:-eu-central-1}
 SLICK_PREVIEW_KUBECONFIG_PRIMARY=${SLICK_PREVIEW_KUBECONFIG_PRIMARY:-${SLICK_PREVIEW_KUBECONFIG:-/tmp/dev-cluster}}
 SLICK_PREVIEW_KUBECONFIG_SECONDARY=${SLICK_PREVIEW_KUBECONFIG_SECONDARY:-/tmp/prod-cluster}
 SLICK_PREVIEW_PYTHON_ENV=${SLICK_PREVIEW_PYTHON_ENV:-venv}
+SLICK_PREVIEW_ANSIBLE_INVENTORY=${SLICK_PREVIEW_ANSIBLE_INVENTORY:-/tmp/hosts-prod.yml}
+SLICK_PREVIEW_AGENT=${SLICK_PREVIEW_AGENT:-claude}
 
-PROMPT_DATA=$(printf '{"action":"","auth_failed":false,"branch":"%s","remote":[],"staged":false,"status":"%s","u_name":""}' \
-  "$SLICK_PREVIEW_BRANCH" "$SLICK_PREVIEW_STATUS")
+# json_string <text>: a JSON string literal for <text>.
+json_string() {
+  local text=$1 out='' char
+  local -i i code
+  for (( i = 1; i <= ${#text}; i++ )); do
+    char=$text[i]
+    code=$(( #char ))
+    if [[ $char == '"' || $char == '\' ]]; then
+      out+="\\$char"
+    elif (( code < 32 )); then
+      out+=$(printf '\\u%04x' "$code")
+    else
+      out+=$char
+    fi
+  done
+  printf '"%s"' "$out"
+}
+
+# prompt_data <auth_failed> <fetch_failed> [remote marker...]
+prompt_data() {
+  local auth_failed=$1 fetch_failed=$2
+  shift 2
+  local marker
+  local -a markers
+  for marker in "$@"; do
+    markers+=("$(json_string "$marker")")
+  done
+  printf '{"action":%s,"auth_failed":%s,"fetch_failed":%s,"branch":%s,"remote":[%s],"staged":%s,"status":%s,"u_name":""}' \
+    "$(json_string "${PREVIEW_ACTION:-}")" "$auth_failed" "$fetch_failed" \
+    "$(json_string "${PREVIEW_BRANCH:-$SLICK_PREVIEW_BRANCH}")" "${(j:,:)markers}" \
+    "${PREVIEW_STAGED:-false}" "$(json_string "$SLICK_PREVIEW_STATUS")"
+}
+
+# setting <NAME>: the value slick uses for SLICK_PROMPT_<NAME>: the caller's
+# when it is set (even to nothing), otherwise the built-in default.
+setting() {
+  local name=SLICK_PROMPT_$1
+  if (( ${(P)+name} )); then
+    print -rn -- "${(P)name}"
+  elif [[ ${SLICK_PROMPT_THEME:-} == (#i)classic && -n ${CLASSIC[$1]+set} ]]; then
+    print -rn -- "$CLASSIC[$1]"
+  else
+    "$SLICK_BIN" prompt --help | sed -n "s/^ *$name=\"\{0,1\}\([^ \"]*\).*/\1/p"
+  fi
+}
+
+# Classic-theme values of the settings this script reads.
+typeset -A CLASSIC=(
+  GIT_REMOTE_AHEAD '⇡' GIT_REMOTE_BEHIND '⇣'
+)
+
+PROMPT_DATA=''
+AHEAD=''
+BEHIND=''
+
+init_data() {
+  PROMPT_DATA=$(prompt_data false false)
+  AHEAD="$(setting GIT_REMOTE_AHEAD)1"
+  BEHIND="$(setting GIT_REMOTE_BEHIND)2"
+}
 
 TOOLBOX_TMP=''
 
@@ -34,7 +95,11 @@ Usage: zsh scripts/preview_prompt.zsh [--watch]
 
 Renders prompt previews for the common context markers using the current
 SLICK_PROMPT_* environment variables plus simulated Toolbx, DevPod, AWS, k8s,
-and Python contexts.
+Ansible, Python and coding-agent contexts, the git remote status markers and
+the classic theme.
+
+The coloured prompt is shown even when an agent runs the preview; set
+SLICK_PROMPT_PLAIN to change that.
 
 Optional environment overrides:
   SLICK_PREVIEW_BRANCH=main
@@ -46,6 +111,8 @@ Optional environment overrides:
   SLICK_PREVIEW_KUBECONFIG_PRIMARY=/tmp/dev-cluster
   SLICK_PREVIEW_KUBECONFIG_SECONDARY=/tmp/prod-cluster
   SLICK_PREVIEW_PYTHON_ENV=.venv
+  SLICK_PREVIEW_ANSIBLE_INVENTORY=/tmp/hosts-prod.yml
+  SLICK_PREVIEW_AGENT=claude
   SLICK_PREVIEW_INTERVAL=2
 
 Compatibility aliases still supported:
@@ -78,8 +145,17 @@ preview_kubeconfig() {
 
 render_prompt() {
   local -a env_args
-  env_args=(
-    env
+  local name
+  env_args=(env)
+  # Ansible is detected from any ANSIBLE_* variable, so drop the caller's.
+  for name in ${(k)parameters[(I)ANSIBLE_*]}; do
+    env_args+=(-u "$name")
+  done
+  env_args+=(
+    -u AI_AGENT
+    -u CLAUDECODE
+    -u CODEX_SESSION_ID
+    -u CODEX_THREAD_ID
     -u AWS_ACCESS_KEY_ID
     -u AWS_DEFAULT_REGION
     -u AWS_PROFILE
@@ -96,13 +172,15 @@ render_prompt() {
     -u PIPENV_ACTIVE_COLOR
     -u SLICK_TEST_TOOLBOXENV_PATH
     -u SLICK_TEST_CONTAINERENV_PATH
+    SLICK_PROMPT_AGENT=0
+    SLICK_PROMPT_PLAIN="${SLICK_PROMPT_PLAIN:-0}"
     "$@"
     "$SLICK_BIN"
     prompt
-    -e "$SLICK_PREVIEW_ELAPSED"
-    -r 0
-    -k main
-    -d "$PROMPT_DATA"
+    -e "${PREVIEW_ELAPSED:-$SLICK_PREVIEW_ELAPSED}"
+    -r "${PREVIEW_RETURN:-0}"
+    -k "${PREVIEW_KEYMAP:-main}"
+    -d "${PREVIEW_DATA:-$PROMPT_DATA}"
   )
 
   "${env_args[@]}"
@@ -156,6 +234,111 @@ show_examples() {
     AWS_PROFILE="$SLICK_PREVIEW_AWS_PROFILE" \
     KUBECONFIG="$kubeconfig" \
     VIRTUAL_ENV="/tmp/venvs/$SLICK_PREVIEW_PYTHON_ENV"
+  show_example "Ansible" \
+    ANSIBLE_REMOTE_USER=preview
+  show_example "Ansible (inventory)" \
+    ANSIBLE_INVENTORY="$SLICK_PREVIEW_ANSIBLE_INVENTORY"
+  show_example "Coding agent" \
+    SLICK_PROMPT_AGENT="$SLICK_PREVIEW_AGENT"
+
+  local -a everything
+  everything=(
+    SLICK_PROMPT_AGENT="$SLICK_PREVIEW_AGENT"
+    SLICK_TEST_TOOLBOXENV_PATH="$TOOLBOX_TMP/.toolboxenv"
+    SLICK_TEST_CONTAINERENV_PATH="$TOOLBOX_TMP/.containerenv"
+    DEVPOD=true
+    DEVPOD_WORKSPACE_ID="$SLICK_PREVIEW_DEVPOD_NAME"
+    AWS_PROFILE="$SLICK_PREVIEW_AWS_PROFILE"
+    KUBECONFIG="$SLICK_PREVIEW_KUBECONFIG_PRIMARY"
+    ANSIBLE_INVENTORY="$SLICK_PREVIEW_ANSIBLE_INVENTORY"
+    VIRTUAL_ENV="/tmp/venvs/$SLICK_PREVIEW_PYTHON_ENV"
+  )
+
+  PREVIEW_DATA=$(prompt_data false false "$BEHIND" "$AHEAD")
+  show_example "Git remote (behind and ahead)"
+  PREVIEW_DATA=$(prompt_data true false "$BEHIND" "$AHEAD")
+  show_example "Git remote (authentication failed)"
+  PREVIEW_DATA=$(prompt_data false true)
+  show_example "Git remote (unreachable)"
+
+  PREVIEW_BRANCH=main
+  PREVIEW_DATA=$(prompt_data false false)
+  show_example "Main branch"
+  PREVIEW_BRANCH=''
+
+  PREVIEW_ACTION=rebase
+  PREVIEW_STAGED=true
+  PREVIEW_DATA=$(prompt_data false false)
+  show_example "Staged changes during a rebase"
+  PREVIEW_ACTION=''
+  PREVIEW_STAGED=''
+
+  PREVIEW_DATA=$(prompt_data false false)
+  PREVIEW_RETURN=1
+  show_example "Previous command failed"
+  PREVIEW_RETURN=''
+  PREVIEW_KEYMAP=vicmd
+  show_example "Vi command mode"
+  PREVIEW_KEYMAP=''
+
+  PREVIEW_ELAPSED=75
+  show_example "Slow command (elapsed time)"
+
+  PREVIEW_DATA=$(prompt_data true false "$BEHIND" "$AHEAD")
+  show_example "Everything" "${everything[@]}"
+  show_example "Everything (short context)" "${everything[@]}" \
+    SLICK_PROMPT_SHORT_CONTEXT=1
+  # The remote markers are built by this script: use the classic arrows too.
+  PREVIEW_DATA=$(SLICK_PROMPT_THEME=classic; prompt_data true false \
+    "$(setting GIT_REMOTE_BEHIND)2" "$(setting GIT_REMOTE_AHEAD)1")
+  show_example "Everything (classic theme)" "${everything[@]}" \
+    SLICK_PROMPT_THEME=classic
+  PREVIEW_DATA=$(prompt_data true false "$BEHIND" "$AHEAD")
+  show_example "Everything (plain mode, as an agent reads it)" "${everything[@]}" \
+    SLICK_PROMPT_PLAIN=1
+  PREVIEW_DATA=''
+  PREVIEW_ELAPSED=''
+
+  show_symbols
+}
+
+# One line per symbol, in its color, as slick would use it right now.
+show_symbols() {
+  local label symbol color row
+  local -a rows
+  rows=(
+    'Coding agent:AGENT_SYMBOL:AGENT_COLOR'
+    'Toolbx:TOOLBOX_SYMBOL:TOOLBOX_COLOR'
+    'DevPod:DEVPOD_SYMBOL:DEVPOD_COLOR'
+    'AWS:AWS_SYMBOL:AWS_COLOR'
+    'Kubernetes:K8S_SYMBOL:K8S_COLOR'
+    'Ansible:ANSIBLE_SYMBOL:ANSIBLE_COLOR'
+    'Python:PYTHON_ENV_SYMBOL:PYTHON_ENV_COLOR'
+    'Git branch:GIT_BRANCH_SYMBOL:GIT_BRANCH_SYMBOL_COLOR'
+    'Git ahead:GIT_REMOTE_AHEAD:GIT_REMOTE_COLOR'
+    'Git behind:GIT_REMOTE_BEHIND:GIT_REMOTE_COLOR'
+    'Git authentication failed:GIT_AUTH_SYMBOL:GIT_AUTH_COLOR'
+    'Git remote unreachable:GIT_OFFLINE_SYMBOL:GIT_OFFLINE_COLOR'
+    'Elapsed time:TIME_ELAPSED_SYMBOL:TIME_ELAPSED_COLOR'
+    'Prompt:SYMBOL:SYMBOL_COLOR'
+    'Vi command mode:VICMD_SYMBOL:VICMD_COLOR'
+    'Root:ROOT_SYMBOL:ROOT_COLOR'
+  )
+
+  print -P -- "%BSymbols%b"
+  if [[ ${SLICK_PROMPT_THEME:-} == (#i)classic ]]; then
+    print -r -- "(not listed with the classic theme; the examples above show them)"
+    print
+    return
+  fi
+  for row in $rows; do
+    label=${row%%:*}
+    symbol=$(setting "${${row#*:}%%:*}")
+    color=$(setting "${row##*:}")
+    # %% keeps a literal percent sign in the symbol from being expanded.
+    print -P -- "%F{${color}}${symbol//\%/%%}%f  ${(r:28:)label} SLICK_PROMPT_${${row#*:}%%:*}"
+  done
+  print
 }
 
 main() {
@@ -179,6 +362,7 @@ main() {
   cd "$ROOT_DIR"
   ensure_binary
   setup_toolbox_fixture
+  init_data
 
   if [[ "$mode" == --watch ]]; then
     while true; do

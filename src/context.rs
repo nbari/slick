@@ -2,6 +2,7 @@ use crate::{get_env, get_env_var, get_env_var_or};
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -27,7 +28,7 @@ pub fn format_context_marker(symbol: &str, name: &str) -> String {
 
 /// Formats a marker whose label starts with a fixed word, such as `aws prod`.
 ///
-/// With a symbol the word is replaced by it: `(☁ prod)`, or `(☁)` when short or
+/// With a symbol the word is replaced by it: `(󰸏 prod)`, or `(󰸏)` when short or
 /// when there is no detail. An empty symbol keeps the text form: `(aws prod)`,
 /// or `(aws)` when short.
 fn format_symbol_marker(symbol: &str, word: &str, label: &str, short: bool) -> String {
@@ -48,7 +49,7 @@ fn format_symbol_marker(symbol: &str, word: &str, label: &str, short: bool) -> S
     }
 }
 
-/// `(project)`, or `(🐍 project)` with a symbol; short form `(py)` or `(🐍)`.
+/// `(project)`, or `(󰌠 project)` with a symbol; short form `(py)` or `(󰌠)`.
 fn format_python_marker(symbol: &str, name: &str, short: bool) -> String {
     match (symbol.is_empty(), short) {
         (true, true) => "(py)".to_string(),
@@ -271,6 +272,88 @@ fn agent_symbol_for<'a>(agent: &str, symbols: &'a str, default_symbol: &'a str) 
         .map_or(default_symbol, |(_, symbol)| symbol.trim())
 }
 
+/// Set by plain mode: symbols made of private-use (icon font) characters are
+/// then replaced by words, because a program reading the terminal cannot tell
+/// what such a glyph depicts.
+static TEXT_SYMBOLS: AtomicBool = AtomicBool::new(false);
+
+/// Turns the replacement of icon-font symbols by words on or off.
+pub fn use_text_symbols(enabled: bool) {
+    TEXT_SYMBOLS.store(enabled, Ordering::Relaxed);
+}
+
+/// Whether `symbol` contains a private-use character, as icon fonts such as
+/// Nerd Fonts use for their glyphs.
+#[must_use]
+pub fn has_private_use(symbol: &str) -> bool {
+    symbol.chars().any(|character| {
+        matches!(
+            character,
+            '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{ffffd}' | '\u{10_0000}'..='\u{10_fffd}'
+        )
+    })
+}
+
+/// Returns `fallback` in place of an icon-font `symbol` when `text` is set.
+#[must_use]
+pub fn symbol_or_fallback<'a>(symbol: &'a str, fallback: &'a str, text: bool) -> &'a str {
+    if text && has_private_use(symbol) {
+        fallback
+    } else {
+        symbol
+    }
+}
+
+/// The symbol to print: `symbol`, or `fallback` when plain mode asked for
+/// words and `symbol` is an icon-font glyph.
+#[must_use]
+pub fn readable_symbol<'a>(symbol: &'a str, fallback: &'a str) -> &'a str {
+    symbol_or_fallback(symbol, fallback, text_symbols_enabled())
+}
+
+/// An ahead/behind marker such as `<symbol>2`, with an icon-font `ahead` or
+/// `behind` symbol replaced by the built-in arrow when `text` is set.
+///
+/// The marker is built by `slick precmd`; the replacement happens where the
+/// prompt is rendered, so it does not depend on how that process was started.
+#[must_use]
+pub fn readable_remote_marker(marker: &str, ahead: &str, behind: &str, text: bool) -> String {
+    if text {
+        for (symbol, arrow) in [(behind, "\u{21e3}"), (ahead, "\u{21e1}")] {
+            // The rest must be the count, so that one symbol being a prefix
+            // of the other cannot select the wrong arrow.
+            if has_private_use(symbol)
+                && let Some(count) = marker.strip_prefix(symbol)
+                && !count.is_empty()
+                && count.bytes().all(|byte| byte.is_ascii_digit())
+            {
+                return format!("{arrow}{count}");
+            }
+        }
+    }
+    marker.to_string()
+}
+
+/// Whether plain mode asked for words in place of icon-font symbols.
+#[must_use]
+pub fn text_symbols_enabled() -> bool {
+    TEXT_SYMBOLS.load(Ordering::Relaxed)
+}
+
+/// Formats a marker that has no text form of its own, such as the Toolbx one:
+/// `(<symbol> name)`, or `(word name)` when the symbol has to be a word.
+fn format_named_marker(symbol: &str, word: &str, name: &str, short: bool) -> String {
+    if readable_symbol(symbol, "") == symbol {
+        if short {
+            format!("({symbol})")
+        } else {
+            format_context_marker(symbol, name)
+        }
+    } else {
+        format_symbol_marker("", word, &format!("{word} {name}"), short)
+    }
+}
+
 /// Whether the prompt should be rendered without colours or escape codes.
 ///
 /// `1`/`true`/`yes`/`on` forces it, `0`/`false`/`no`/`off` forbids it, and any
@@ -374,10 +457,13 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
     let mut markers = Vec::with_capacity(7);
 
     if let Some(agent_name) = get_agent_name() {
-        let symbol = agent_symbol_for(
-            &agent_name,
-            get_env("SLICK_PROMPT_AGENT_SYMBOLS"),
-            get_env("SLICK_PROMPT_AGENT_SYMBOL"),
+        let symbol = readable_symbol(
+            agent_symbol_for(
+                &agent_name,
+                get_env("SLICK_PROMPT_AGENT_SYMBOLS"),
+                get_env("SLICK_PROMPT_AGENT_SYMBOL"),
+            ),
+            "",
         );
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_AGENT_COLOR").to_string(),
@@ -392,22 +478,24 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
     if let Some(toolbox_name) = get_toolbox_name() {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_TOOLBOX_COLOR").to_string(),
-            text: if short {
-                format!("({})", get_env("SLICK_PROMPT_TOOLBOX_SYMBOL"))
-            } else {
-                format_context_marker(get_env("SLICK_PROMPT_TOOLBOX_SYMBOL"), &toolbox_name)
-            },
+            text: format_named_marker(
+                get_env("SLICK_PROMPT_TOOLBOX_SYMBOL"),
+                "toolbox",
+                &toolbox_name,
+                short,
+            ),
         });
     }
 
     if let Some(devpod_name) = get_devpod_name() {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_DEVPOD_COLOR").to_string(),
-            text: if short {
-                format!("({})", get_env("SLICK_PROMPT_DEVPOD_SYMBOL"))
-            } else {
-                format_context_marker(get_env("SLICK_PROMPT_DEVPOD_SYMBOL"), &devpod_name)
-            },
+            text: format_named_marker(
+                get_env("SLICK_PROMPT_DEVPOD_SYMBOL"),
+                "devpod",
+                &devpod_name,
+                short,
+            ),
         });
     }
 
@@ -415,7 +503,7 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_AWS_COLOR").to_string(),
             text: format_symbol_marker(
-                get_env("SLICK_PROMPT_AWS_SYMBOL"),
+                readable_symbol(get_env("SLICK_PROMPT_AWS_SYMBOL"), ""),
                 "aws",
                 &aws_label,
                 short,
@@ -427,7 +515,7 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_K8S_COLOR").to_string(),
             text: format_symbol_marker(
-                get_env("SLICK_PROMPT_K8S_SYMBOL"),
+                readable_symbol(get_env("SLICK_PROMPT_K8S_SYMBOL"), ""),
                 "k8s",
                 &k8s_label,
                 short,
@@ -439,7 +527,7 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_ANSIBLE_COLOR").to_string(),
             text: format_symbol_marker(
-                get_env("SLICK_PROMPT_ANSIBLE_SYMBOL"),
+                readable_symbol(get_env("SLICK_PROMPT_ANSIBLE_SYMBOL"), ""),
                 "ansible",
                 &ansible_label,
                 short,
@@ -451,7 +539,7 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         markers.push(ContextMarker {
             color: get_python_env_color(source),
             text: format_python_marker(
-                get_env("SLICK_PROMPT_PYTHON_ENV_SYMBOL"),
+                readable_symbol(get_env("SLICK_PROMPT_PYTHON_ENV_SYMBOL"), ""),
                 &python_env,
                 short,
             ),
@@ -467,8 +555,8 @@ mod tests {
 
     use super::{
         agent_name_from_ai_agent, agent_symbol_for, format_python_marker, format_symbol_marker,
-        get_agent_name_from_env_vars, get_ansible_label_from_env_vars, plain_mode_enabled,
-        sanitize_agent_name,
+        get_agent_name_from_env_vars, get_ansible_label_from_env_vars, has_private_use,
+        plain_mode_enabled, readable_remote_marker, sanitize_agent_name, symbol_or_fallback,
     };
     use super::{
         format_context_marker, get_aws_label_from_env_vars, get_devpod_name_from_env_vars,
@@ -553,24 +641,24 @@ mod tests {
     #[test]
     fn test_format_symbol_marker_replaces_the_word_with_the_symbol() {
         assert_eq!(
-            format_symbol_marker("☁", "aws", "aws prod", false),
-            "(☁ prod)"
+            format_symbol_marker("󰸏", "aws", "aws prod", false),
+            "(󰸏 prod)"
         );
-        assert_eq!(format_symbol_marker("☁", "aws", "aws", false), "(☁)");
-        assert_eq!(format_symbol_marker("☁", "aws", "aws prod", true), "(☁)");
+        assert_eq!(format_symbol_marker("󰸏", "aws", "aws", false), "(󰸏)");
+        assert_eq!(format_symbol_marker("󰸏", "aws", "aws prod", true), "(󰸏)");
         assert_eq!(
-            format_symbol_marker("⎈", "k8s", "k8s dev", false),
-            "(⎈ dev)"
+            format_symbol_marker("󱃾", "k8s", "k8s dev", false),
+            "(󱃾 dev)"
         );
         // Only the one separator is removed; leading spaces in the name stay.
         assert_eq!(
-            format_symbol_marker("⎈", "k8s", "k8s   dev", false),
-            "(⎈   dev)"
+            format_symbol_marker("󱃾", "k8s", "k8s   dev", false),
+            "(󱃾   dev)"
         );
         // A detail that merely starts with the word is kept intact.
         assert_eq!(
-            format_symbol_marker("☁", "aws", "aws aws-prod", false),
-            "(☁ aws-prod)"
+            format_symbol_marker("󰸏", "aws", "aws aws-prod", false),
+            "(󰸏 aws-prod)"
         );
     }
 
@@ -601,8 +689,8 @@ mod tests {
     fn test_format_python_marker() {
         assert_eq!(format_python_marker("", "project", false), "(project)");
         assert_eq!(format_python_marker("", "project", true), "(py)");
-        assert_eq!(format_python_marker("🐍", "project", false), "(🐍 project)");
-        assert_eq!(format_python_marker("🐍", "project", true), "(🐍)");
+        assert_eq!(format_python_marker("󰌠", "project", false), "(󰌠 project)");
+        assert_eq!(format_python_marker("󰌠", "project", true), "(󰌠)");
     }
 
     #[test]
@@ -657,6 +745,70 @@ mod tests {
         assert_eq!(
             get_toolbox_name_from_paths(&toolboxenv_path, &containerenv_path),
             Some("codex".to_string())
+        );
+    }
+
+    #[test]
+    fn test_has_private_use_detects_icon_font_glyphs() {
+        for glyph in ["\u{e0a0}", "\u{f487}", "\u{f10fe}", "a\u{100000}"] {
+            assert!(has_private_use(glyph), "{glyph:?}");
+        }
+        for text in ["", "aws", "\u{2601}", "\u{1f916}", "\u{21e1}"] {
+            assert!(!has_private_use(text), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn test_symbol_or_fallback_only_replaces_icon_font_glyphs_in_text_mode() {
+        assert_eq!(
+            symbol_or_fallback("\u{f456}", "auth-failed", true),
+            "auth-failed"
+        );
+        assert_eq!(
+            symbol_or_fallback("\u{f456}", "auth-failed", false),
+            "\u{f456}"
+        );
+        assert_eq!(
+            symbol_or_fallback("\u{1f512}", "auth-failed", true),
+            "\u{1f512}"
+        );
+        assert_eq!(symbol_or_fallback("", "auth-failed", true), "");
+    }
+
+    #[test]
+    fn test_readable_remote_marker_swaps_icon_font_arrows_in_text_mode() {
+        let (ahead, behind) = ("\u{f176}", "\u{f175}");
+        assert_eq!(
+            readable_remote_marker("\u{f176}3", ahead, behind, true),
+            "\u{21e1}3"
+        );
+        assert_eq!(
+            readable_remote_marker("\u{f175}12", ahead, behind, true),
+            "\u{21e3}12"
+        );
+        assert_eq!(
+            readable_remote_marker("\u{f176}3", ahead, behind, false),
+            "\u{f176}3"
+        );
+        // One symbol may be a prefix of the other.
+        let (long, short) = ("\u{f176}\u{f177}", "\u{f176}");
+        assert_eq!(
+            readable_remote_marker("\u{f176}\u{f177}3", long, short, true),
+            "\u{21e1}3"
+        );
+        assert_eq!(
+            readable_remote_marker("\u{f176}2", long, short, true),
+            "\u{21e3}2"
+        );
+        assert_eq!(
+            readable_remote_marker("\u{f176}+3", "\u{f176}+", short, true),
+            "\u{21e1}3"
+        );
+        // Ordinary arrows and markers built with other settings are left alone.
+        assert_eq!(readable_remote_marker("+3", "+", "-", true), "+3");
+        assert_eq!(
+            readable_remote_marker("\u{e0b0}3", ahead, behind, true),
+            "\u{e0b0}3"
         );
     }
 

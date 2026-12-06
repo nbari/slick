@@ -74,7 +74,7 @@ fn test_agent_marker_for_each_detected_tool() {
         envs.push(("SLICK_PROMPT_PLAIN", "0"));
         let prompt = render(&envs);
         assert!(
-            prompt.contains(&format!("%F{{7}}(🤖 {name}) ")),
+            prompt.contains(&format!("%F{{#A9B1D6}}(🤖 {name}) ")),
             "{envs:?} -> {prompt:?}"
         );
     }
@@ -87,7 +87,7 @@ fn test_agent_marker_comes_first_and_can_be_customised() {
     let prompt = render(&base);
     let marker = prompt.find("(🤖 claude)").expect("marker");
     assert!(
-        prompt.contains("%F{7}(🤖 claude) %F{8}nbari "),
+        prompt.contains("%F{#A9B1D6}(🤖 claude) %F{#7C8597}nbari "),
         "marker should sit right before the git user name: {prompt:?}"
     );
     assert!(
@@ -97,7 +97,7 @@ fn test_agent_marker_comes_first_and_can_be_customised() {
 
     let mut envs = base.to_vec();
     envs.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&envs).contains("%F{7}(🤖) "));
+    assert!(render(&envs).contains("%F{#A9B1D6}(🤖) "));
 
     let mut envs = base.to_vec();
     envs.push(("SLICK_PROMPT_AGENT_SYMBOLS", "claude=✳,codex=◎"));
@@ -107,11 +107,11 @@ fn test_agent_marker_comes_first_and_can_be_customised() {
     let mut envs = base.to_vec();
     envs.push(("SLICK_PROMPT_AGENT_SYMBOL", ""));
     let prompt = render(&envs);
-    assert!(prompt.contains("%F{7}(claude) "), "{prompt:?}");
+    assert!(prompt.contains("%F{#A9B1D6}(claude) "), "{prompt:?}");
 
     // Without a symbol the short form still has something to show.
     envs.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&envs).contains("%F{7}(claude) "));
+    assert!(render(&envs).contains("%F{#A9B1D6}(claude) "));
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn test_plain_mode_can_be_forced_without_an_agent() {
 fn test_plain_mode_can_be_refused_with_an_agent() {
     for off in ["0", "false", "no", "off"] {
         let prompt = render(&[("CLAUDECODE", "1"), ("SLICK_PROMPT_PLAIN", off)]);
-        assert!(prompt.contains("%F{7}(🤖 claude) "), "{prompt:?}");
+        assert!(prompt.contains("%F{#A9B1D6}(🤖 claude) "), "{prompt:?}");
         assert!(
             prompt.ends_with(&format!("{}%f\u{a0}", prompt_symbol())),
             "{prompt:?}"
@@ -272,4 +272,143 @@ fn test_plain_mode_respects_a_custom_trailing_space() {
         ("SLICK_PROMPT_NON_BREAKING_SPACE", " "),
     ]);
     assert_is_plain(&prompt);
+}
+
+fn has_icon_font_glyph(text: &str) -> bool {
+    text.chars().any(|character| {
+        matches!(
+            character,
+            '\u{e000}'..='\u{f8ff}' | '\u{f0000}'..='\u{ffffd}' | '\u{10_0000}'..='\u{10_fffd}'
+        )
+    })
+}
+
+#[test]
+fn test_plain_mode_replaces_icon_font_symbols_with_words() {
+    let envs = [
+        ("SLICK_PROMPT_PLAIN", "1"),
+        ("DEVPOD", "true"),
+        ("DEVPOD_WORKSPACE_ID", "hfile"),
+        ("AWS_PROFILE", "prod"),
+        ("KUBECONFIG", "/tmp/dev-cluster"),
+        ("ANSIBLE_REMOTE_USER", "devops"),
+        ("VIRTUAL_ENV", "/tmp/project"),
+    ];
+    let prompt = render(&envs);
+
+    assert_is_plain(&prompt);
+    assert!(!has_icon_font_glyph(&prompt), "{prompt:?}");
+    assert!(
+        prompt.contains(
+            "(devpod hfile) (aws prod) (k8s dev-cluster) (ansible) (project) nbari %~ main [M 1]"
+        ),
+        "{prompt:?}"
+    );
+
+    let mut short = envs.to_vec();
+    short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
+    let prompt = render(&short);
+    assert!(!has_icon_font_glyph(&prompt), "{prompt:?}");
+    assert!(
+        prompt.contains("(devpod) (aws) (k8s) (ansible) (py) "),
+        "{prompt:?}"
+    );
+}
+
+#[test]
+fn test_plain_mode_keeps_symbols_that_are_not_icon_font_glyphs() {
+    let prompt = render(&[
+        ("SLICK_PROMPT_PLAIN", "1"),
+        ("AWS_PROFILE", "prod"),
+        ("SLICK_PROMPT_AWS_SYMBOL", "☁"),
+        ("SLICK_PROMPT_GIT_BRANCH_SYMBOL", "git:"),
+    ]);
+
+    assert!(prompt.contains("(☁ prod) "), "{prompt:?}");
+    assert!(prompt.contains("git: main"), "{prompt:?}");
+}
+
+#[test]
+fn test_plain_mode_names_the_remote_status_instead_of_an_icon() {
+    for (field, word) in [("auth_failed", "auth-failed"), ("fetch_failed", "offline")] {
+        let data = DATA.replace(&format!("\"{field}\":false"), &format!("\"{field}\":true"));
+        let render_data = |plain: &str| {
+            let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+                .args(["prompt", "-k", "main", "-r", "0", "-d", &data])
+                .env_clear()
+                .env("SLICK_PROMPT_PLAIN", plain)
+                .output()
+                .expect("slick prompt should run");
+            String::from_utf8(output.stdout).expect("prompt is UTF-8")
+        };
+
+        let plain = render_data("1");
+        assert!(plain.contains(&format!(" {word} ")), "{plain:?}");
+        assert!(!has_icon_font_glyph(&plain), "{plain:?}");
+
+        let coloured = render_data("0");
+        assert!(!coloured.contains(word), "{coloured:?}");
+        assert!(has_icon_font_glyph(&coloured), "{coloured:?}");
+    }
+}
+
+#[test]
+fn test_plain_mode_replaces_icon_font_prompt_symbols() {
+    let plain = [
+        ("SLICK_PROMPT_PLAIN", "1"),
+        ("SLICK_PROMPT_SYMBOL", "\u{e0b0}"),
+        ("SLICK_PROMPT_ROOT_SYMBOL", "\u{e0b0}"),
+        ("SLICK_PROMPT_VICMD_SYMBOL", "\u{e0b2}"),
+    ];
+    let prompt = render(&plain);
+    assert!(!has_icon_font_glyph(&prompt), "{prompt:?}");
+    assert!(
+        prompt.ends_with(&format!("{} ", prompt_symbol())),
+        "{prompt:?}"
+    );
+
+    let command_mode = Command::new(env!("CARGO_BIN_EXE_slick"))
+        .args(["prompt", "-k", "vicmd", "-r", "0", "-d", DATA])
+        .env_clear()
+        .envs(plain)
+        .output()
+        .expect("slick prompt should run");
+    let command_mode = String::from_utf8(command_mode.stdout).expect("UTF-8");
+    assert!(!has_icon_font_glyph(&command_mode), "{command_mode:?}");
+    assert!(command_mode.ends_with("> "), "{command_mode:?}");
+
+    // Ordinary symbols are kept, and the coloured prompt keeps the glyph.
+    let ordinary = render(&[
+        ("SLICK_PROMPT_PLAIN", "1"),
+        ("SLICK_PROMPT_SYMBOL", "❯"),
+        ("SLICK_PROMPT_ROOT_SYMBOL", "❯"),
+    ]);
+    assert!(ordinary.ends_with("❯ "), "{ordinary:?}");
+    let mut coloured = plain.to_vec();
+    coloured.push(("SLICK_PROMPT_PLAIN", "0"));
+    assert!(has_icon_font_glyph(&render(&coloured)));
+}
+
+#[test]
+fn test_plain_mode_replaces_icon_font_arrows_wherever_the_data_came_from() {
+    // The markers arrive already built by `slick precmd`, here with glyphs.
+    let data = DATA.replace("⇣2", "\u{f175}2\",\"\u{f176}1");
+    let render_data = |plain: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_slick"))
+            .args(["prompt", "-k", "main", "-r", "0", "-d", &data])
+            .env_clear()
+            .env("SLICK_PROMPT_PLAIN", plain)
+            .env("SLICK_PROMPT_GIT_REMOTE_AHEAD", "\u{f176}")
+            .env("SLICK_PROMPT_GIT_REMOTE_BEHIND", "\u{f175}")
+            .output()
+            .expect("slick prompt should run");
+        String::from_utf8(output.stdout).expect("prompt is UTF-8")
+    };
+
+    let plain = render_data("1");
+    assert!(plain.contains("[M 1] ⇣2 ⇡1 "), "{plain:?}");
+    assert!(!has_icon_font_glyph(&plain), "{plain:?}");
+
+    let coloured = render_data("0");
+    assert!(coloured.contains("\u{f175}2 \u{f176}1"), "{coloured:?}");
 }

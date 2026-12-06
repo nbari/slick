@@ -5,6 +5,7 @@ use slick::{precmd, prompt};
 async fn main() {
     let matches = Command::new("slick")
         .version(env!("CARGO_PKG_VERSION"))
+        .long_version(env!("SLICK_LONG_VERSION"))
         .subcommand_required(true)
         .subcommand(
             Command::new("precmd")
@@ -20,59 +21,61 @@ async fn main() {
 The default values are:
 
     SLICK_PROMPT_AGENT= (name of the coding agent driving this shell; detected from CODEX_SESSION_ID/CODEX_THREAD_ID, CLAUDECODE and AI_AGENT when unset; 0 hides the marker)
-    SLICK_PROMPT_AGENT_COLOR=7
+    SLICK_PROMPT_AGENT_COLOR=#A9B1D6
     SLICK_PROMPT_AGENT_SYMBOL=🤖
     SLICK_PROMPT_AGENT_SYMBOLS= (per-agent symbols, e.g. "claude=✳,codex=◎")
-    SLICK_PROMPT_AWS_COLOR=7
-    SLICK_PROMPT_AWS_SYMBOL=☁ (set to "" for the text form: (aws prod))
+    SLICK_PROMPT_AWS_COLOR=#FF9900
+    SLICK_PROMPT_AWS_SYMBOL=󰸏 (set to "" for the text form: (aws prod))
     SLICK_PROMPT_CMD_MAX_EXEC_TIME=5
     SLICK_PROMPT_CURSOR_SHAPE=dynamic (2 in command/visual mode, 6 otherwise; empty disables)
-    SLICK_PROMPT_DEVPOD_COLOR=7
+    SLICK_PROMPT_DEVPOD_COLOR=#B4A7FF
     SLICK_PROMPT_DEVPOD_SYMBOL=
-    SLICK_PROMPT_ERROR_COLOR=196
-    SLICK_PROMPT_GIT_ACTION_COLOR=3
-    SLICK_PROMPT_GIT_AUTH_COLOR=red
-    SLICK_PROMPT_GIT_AUTH_SYMBOL=🔒
-    SLICK_PROMPT_GIT_BRANCH_COLOR=3
+    SLICK_PROMPT_ERROR_COLOR=#FF6B6B
+    SLICK_PROMPT_GIT_ACTION_COLOR=#EED49F
+    SLICK_PROMPT_GIT_AUTH_COLOR=#FF6B6B
+    SLICK_PROMPT_GIT_AUTH_SYMBOL=
+    SLICK_PROMPT_GIT_BRANCH_COLOR=#F4BF75
     SLICK_PROMPT_GIT_BRANCH_SYMBOL= (set to "" to disable)
-    SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2
+    SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=#A6DA95
     SLICK_PROMPT_GIT_FETCH=1 (if set to 0 disables git fetch)
     SLICK_PROMPT_GIT_FETCH_INTERVAL=60 (minimum seconds between background fetches per repository; 0 fetches on every prompt)
     SLICK_PROMPT_GIT_FETCH_TIMEOUT=5 (seconds to wait for the background git fetch)
-    SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=160
-    SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR=160 (deprecated fallback)
-    SLICK_PROMPT_GIT_OFFLINE_COLOR=3
-    SLICK_PROMPT_GIT_OFFLINE_SYMBOL=⚠ (shown when the remote cannot be reached)
-    SLICK_PROMPT_GIT_REMOTE_COLOR=6
-    SLICK_PROMPT_GIT_REMOTE_AHEAD=⇡
-    SLICK_PROMPT_GIT_REMOTE_BEHIND=⇣
-    SLICK_PROMPT_GIT_STAGED_COLOR=7
-    SLICK_PROMPT_GIT_STATUS_COLOR=5
-    SLICK_PROMPT_ANSIBLE_COLOR=7
-    SLICK_PROMPT_ANSIBLE_SYMBOL=🅰 (set to "" for the text form: (ansible))
-    SLICK_PROMPT_K8S_COLOR=7
-    SLICK_PROMPT_K8S_SYMBOL=⎈ (set to "" for the text form: (k8s dev-cluster))
-    SLICK_PROMPT_GIT_UNAME_COLOR=8
+    SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=#E5484D
+    SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR=#E5484D (deprecated fallback)
+    SLICK_PROMPT_GIT_OFFLINE_COLOR=#EED49F
+    SLICK_PROMPT_GIT_OFFLINE_SYMBOL=󰀦 (shown when the remote cannot be reached)
+    SLICK_PROMPT_GIT_REMOTE_COLOR=#8BD5CA
+    SLICK_PROMPT_GIT_REMOTE_AHEAD=
+    SLICK_PROMPT_GIT_REMOTE_BEHIND=
+    SLICK_PROMPT_GIT_STAGED_COLOR=#CDD6F4
+    SLICK_PROMPT_GIT_STATUS_COLOR=#C6A0F6
+    SLICK_PROMPT_ANSIBLE_COLOR=#FF5F5F
+    SLICK_PROMPT_ANSIBLE_SYMBOL=󱂚 (set to "" for the text form: (ansible))
+    SLICK_PROMPT_K8S_COLOR=#5B8DEF
+    SLICK_PROMPT_K8S_SYMBOL=󱃾 (set to "" for the text form: (k8s dev-cluster))
+    SLICK_PROMPT_GIT_UNAME_COLOR=#7C8597
     SLICK_PROMPT_NON_BREAKING_SPACE="\u{a0}"
-    SLICK_PROMPT_PATH_COLOR=74
+    SLICK_PROMPT_PATH_COLOR=#7DBFE8
     SLICK_PROMPT_PLAIN=auto (one-line prompt without colours or escape codes; auto enables it when an agent is detected, 1 forces it, 0 disables it)
-    SLICK_PROMPT_PYTHON_ENV_COLOR=7
-    SLICK_PROMPT_PYTHON_ENV_SYMBOL=🐍 (set to "" for the text form: (project))
-    SLICK_PROMPT_ROOT_COLOR=1
+    SLICK_PROMPT_PYTHON_ENV_COLOR=#FFD43B
+    SLICK_PROMPT_PYTHON_ENV_SYMBOL=󰌠 (set to "" for the text form: (project))
+    SLICK_PROMPT_ROOT_COLOR=#FF6B6B
     SLICK_PROMPT_ROOT_SYMBOL=#
-    SLICK_PROMPT_SSH_COLOR=8
+    SLICK_PROMPT_SSH_COLOR=#7C8597
     SLICK_PROMPT_SHORT_CONTEXT=0 (if set to 1 shortens context markers to icons/labels)
     SLICK_PROMPT_SHORT_PATH=0 (if set to 1 uses a compact path like ~/p/r/slick)
     SLICK_PROMPT_SHORT_TIMESTAMP=0 (if set to 1 uses %H:%M:%S in transient prompt)
     SLICK_PROMPT_SYMBOL="$"
-    SLICK_PROMPT_SYMBOL_COLOR=5
-    SLICK_PROMPT_TIME_ELAPSED_COLOR=3
+    SLICK_PROMPT_SYMBOL_COLOR=#F5BDE6
+    SLICK_PROMPT_THEME= (set to classic for the previous defaults: 256-color codes and plain Unicode symbols, for light themes or terminals without truecolor; explicit settings still win)
+    SLICK_PROMPT_TIME_ELAPSED_COLOR=#EED49F
+    SLICK_PROMPT_TIME_ELAPSED_SYMBOL= (shown before the elapsed time; set to "" to disable)
     SLICK_PROMPT_TRANSIENT=1
-    SLICK_PROMPT_TOOLBOX_COLOR=3
-    SLICK_PROMPT_TOOLBOX_SYMBOL=▣
-    SLICK_PROMPT_VICMD_COLOR=3
+    SLICK_PROMPT_TOOLBOX_COLOR=#7EE6C3
+    SLICK_PROMPT_TOOLBOX_SYMBOL=󰦬
+    SLICK_PROMPT_VICMD_COLOR=#EED49F
     SLICK_PROMPT_VICMD_SYMBOL=">"
-    PIPENV_ACTIVE_COLOR=7 (legacy fallback)
+    PIPENV_ACTIVE_COLOR=#FFD43B (legacy fallback)
 "#,
                 )
                 .arg(

@@ -37,9 +37,9 @@ fn test_binary_reports_the_crate_version() {
     let output = Command::new(env!("CARGO_BIN_EXE_slick"))
         .env("SLICK_PROMPT_AGENT", "0")
         .env("SLICK_PROMPT_PLAIN", "0")
-        .arg("--version")
+        .arg("-V")
         .output()
-        .expect("slick --version should run");
+        .expect("slick -V should run");
 
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).trim(),

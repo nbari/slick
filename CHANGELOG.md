@@ -1,3 +1,18 @@
+## Unreleased
+
+### Added
+- Added `SLICK_PROMPT_THEME=classic`, which restores every default color and symbol used before this release (256-color codes that follow the terminal theme, and the `☁`, `⎈`, `🐍`, `🅰`, `▣`, `🔒`, `⚠`, `⇡` and `⇣` symbols) with one variable, for light themes and terminals without truecolor or a Nerd Font. Explicit `SLICK_PROMPT_*` settings still win over the theme.
+- `slick --version` now prints the commit and its date after the version, in rustc's format: `slick 0.28.0 (1c9c747e9 2026-12-05)`. `slick -V` still prints the version alone. A crate installed from crates.io reports the released commit without a date, and a build outside a git checkout reports the version alone.
+- `just preview` now also renders the Ansible and coding-agent markers, the git remote markers (behind/ahead, authentication failed, unreachable), the main branch, staged changes during a rebase, a failed command, vi command mode, a slow command with its elapsed time, every marker together, the short context form, the classic theme and plain mode, followed by a list of every symbol in its color. Its ahead/behind samples now use the configured or default arrows.
+- Added `SLICK_PROMPT_TIME_ELAPSED_SYMBOL`, shown before the elapsed time of a slow command. It defaults to the Nerd Font `oct-stopwatch` (U+F520); set it to an empty string to show the duration alone, as before.
+
+### Changed
+- The default look now assumes a Nerd Font (v3 or newer), a truecolor terminal and a dark background. Set `SLICK_PROMPT_THEME=classic` to keep the previous look, or override individual `SLICK_PROMPT_*` variables.
+- Every default color is now a `#RRGGBB` value from one pastel palette instead of a 256-color or theme color: path `#7DBFE8`, git user name and SSH `#7C8597`, branch `#F4BF75`, main branch `#E5484D`, branch symbol `#A6DA95`, git status `#C6A0F6`, staged `#CDD6F4`, ahead/behind `#8BD5CA`, git action, elapsed time, vi command mode and unreachable remote `#EED49F`, error, authentication failure and root `#FF6B6B`, prompt symbol `#F5BDE6`, agent marker `#A9B1D6`, Toolbx `#7EE6C3`, DevPod `#B4A7FF`, Kubernetes `#5B8DEF`, AWS `#FF9900`, Python `#FFD43B` (also the `PIPENV_ACTIVE_COLOR` fallback) and Ansible `#FF5F5F`. The transient prompt timestamp follows the theme (`#7C8597`, or `8` with the classic theme).
+- The default symbols are now Nerd Font glyphs: Kubernetes `md-kubernetes` (U+F10FE), AWS `md-aws` (U+F0E0F), Python `md-language_python` (U+F0320), Ansible `md-ansible` (U+F109A), Toolbx `md-toolbox` (U+F09AC), git authentication failure `oct-lock` (U+F456), unreachable remote `md-alert` (U+F0026), and ahead/behind `fa-long_arrow_up` (U+F176) and `fa-long_arrow_down` (U+F175). They follow the configured colors, which the previous emoji did not. The agent marker keeps `🤖`.
+- Plain mode now replaces icon-font symbols with words, because a program reading the prompt cannot tell what a private-use glyph depicts: `(aws prod)`, `(k8s dev-cluster)`, `(ansible)`, `(project)`, `(toolbox codex)`, `(devpod hfile)`, `auth-failed` and `offline`; the git branch and elapsed-time symbols are omitted, icon-font ahead/behind arrows fall back to `⇡`/`⇣` and icon-font prompt symbols to `$`, `#` and `>`. Symbols set to ordinary characters or emoji are kept.
+- The README documents the new defaults, their terminal requirements and the classic fallback values.
+
 ## 0.27.0 (2026-12-05)
 
 ### Added

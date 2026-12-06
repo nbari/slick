@@ -132,7 +132,7 @@ A fixed numeric value keeps that cursor shape in every Zsh keymap. The prompt sy
 
 ## 🔤 Font Setup
 
-**Seeing boxes (□) instead of symbols?** You need a Nerd Font.
+**Seeing boxes (□) instead of symbols?** You need a Nerd Font. The default symbols and colors also expect a truecolor terminal with a dark background; see [Default look: Nerd Font and truecolor](#default-look-nerd-font-and-truecolor) for fallbacks.
 
 **Quick fix:**
 1. Download a Nerd Font: https://www.nerdfonts.com/font-downloads
@@ -167,10 +167,10 @@ export SLICK_PROMPT_VICMD_SYMBOL="❮"
 # Custom colors
 export SLICK_PROMPT_PATH_COLOR=blue
 export SLICK_PROMPT_SYMBOL_COLOR=magenta
-export SLICK_PROMPT_PYTHON_ENV_COLOR=7
-export SLICK_PROMPT_DEVPOD_COLOR=7
-export SLICK_PROMPT_AWS_COLOR=7
-export SLICK_PROMPT_K8S_COLOR=7
+export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B'
+export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF'
+export SLICK_PROMPT_AWS_COLOR='#FF9900'
+export SLICK_PROMPT_K8S_COLOR='#5B8DEF'
 
 # Toolbx marker
 export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"
@@ -197,7 +197,8 @@ export SLICK_PROMPT_PLAIN=auto                 # Plain one-line prompt (auto=whe
 export SLICK_PROMPT_NON_BREAKING_SPACE=$' ' # Non-breaking space character (default: U+00A0)
 export SLICK_PROMPT_CURSOR_SHAPE=dynamic       # Block in command/visual mode, bar otherwise
 export SLICK_PROMPT_TRANSIENT=1                # Compact previous prompt in scrollback (0=disable)
-export SLICK_PROMPT_SHORT_CONTEXT=0            # Shorten context markers like (☁ prod) -> (☁)
+export SLICK_PROMPT_THEME=                     # classic = previous 256-color defaults and plain Unicode symbols
+export SLICK_PROMPT_SHORT_CONTEXT=0            # Shorten context markers like (󰸏 prod) -> (󰸏)
 export SLICK_PROMPT_SHORT_PATH=0               # Compact path like ~/p/r/slick (1=short, 0=full %~)
 export SLICK_PROMPT_SHORT_TIMESTAMP=0          # Show only time in transient prompt (1=HH:MM:SS, 0=ISO8601)
 ```
@@ -207,57 +208,141 @@ export SLICK_PROMPT_SHORT_TIMESTAMP=0          # Show only time in transient pro
 export SLICK_PROMPT_SYMBOL="$"                 # Main prompt symbol
 export SLICK_PROMPT_VICMD_SYMBOL=">"           # Vi command mode symbol
 export SLICK_PROMPT_ROOT_SYMBOL="#"            # Root user symbol
-export SLICK_PROMPT_GIT_REMOTE_AHEAD="⇡"       # Git ahead symbol
-export SLICK_PROMPT_GIT_REMOTE_BEHIND="⇣"      # Git behind symbol
-export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"       # Git auth failed symbol
-export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"     # Git remote unreachable symbol
+export SLICK_PROMPT_GIT_REMOTE_AHEAD=$'\uf176'     # Git ahead symbol
+export SLICK_PROMPT_GIT_REMOTE_BEHIND=$'\uf175'    # Git behind symbol
+export SLICK_PROMPT_GIT_AUTH_SYMBOL=$'\uf456'      # Git auth failed symbol
+export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0026'  # Git remote unreachable symbol
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'  # Default; set to "" to disable
-export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"         # Toolbx marker symbol
+export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'  # Toolbx marker symbol
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'          # DevPod marker symbol
-export SLICK_PROMPT_AWS_SYMBOL="☁"                 # AWS marker symbol ("" = text form)
-export SLICK_PROMPT_K8S_SYMBOL="⎈"                 # Kubernetes marker symbol ("" = text form)
-export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"             # Ansible marker symbol ("" = text form)
-export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"          # Virtualenv/pyenv symbol ("" = text form)
+export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'    # Shown before the elapsed time ("" = none)
+export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'   # AWS marker symbol ("" = text form)
+export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'   # Kubernetes marker symbol ("" = text form)
+export SLICK_PROMPT_ANSIBLE_SYMBOL=$'\U000F109A' # Ansible marker symbol ("" = text form)
+export SLICK_PROMPT_PYTHON_ENV_SYMBOL=$'\U000F0320' # Virtualenv/pyenv symbol ("" = text form)
 ```
 
 #### Colors
 ```bash
-# Colors can be named (red, blue, etc.) or numbers (0-255)
-export SLICK_PROMPT_AGENT_COLOR=7              # Coding-agent marker color
-export SLICK_PROMPT_AWS_COLOR=7               # AWS marker color
-export SLICK_PROMPT_ERROR_COLOR=196            # Error message color
-export SLICK_PROMPT_DEVPOD_COLOR=7             # DevPod marker color
-export SLICK_PROMPT_K8S_COLOR=7                # Kubernetes marker color
-export SLICK_PROMPT_ANSIBLE_COLOR=7            # Ansible marker color
-export SLICK_PROMPT_PATH_COLOR=74              # Directory path color
-export SLICK_PROMPT_PYTHON_ENV_COLOR=7         # Virtualenv/pyenv color
-export SLICK_PROMPT_SYMBOL_COLOR=5             # Prompt symbol color
-export SLICK_PROMPT_VICMD_COLOR=3              # Vi command mode color
-export SLICK_PROMPT_ROOT_COLOR=1               # Root user color
-export SLICK_PROMPT_SSH_COLOR=8                # SSH session color
-export SLICK_PROMPT_TIME_ELAPSED_COLOR=3       # Command time color
-export SLICK_PROMPT_TOOLBOX_COLOR=3            # Toolbx marker color
+# Colors can be named (red, blue, etc.), numbers (0-255),
+# or #RRGGBB hex values on truecolor terminals. The defaults are hex.
+export SLICK_PROMPT_AGENT_COLOR='#A9B1D6'      # Coding-agent marker color
+export SLICK_PROMPT_AWS_COLOR='#FF9900'        # AWS marker color
+export SLICK_PROMPT_ERROR_COLOR='#FF6B6B'      # Error message color
+export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF'     # DevPod marker color
+export SLICK_PROMPT_K8S_COLOR='#5B8DEF'        # Kubernetes marker color
+export SLICK_PROMPT_ANSIBLE_COLOR='#FF5F5F'    # Ansible marker color
+export SLICK_PROMPT_PATH_COLOR='#7DBFE8'       # Directory path color
+export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B' # Virtualenv/pyenv color
+export SLICK_PROMPT_SYMBOL_COLOR='#F5BDE6'     # Prompt symbol color
+export SLICK_PROMPT_VICMD_COLOR='#EED49F'      # Vi command mode color
+export SLICK_PROMPT_ROOT_COLOR='#FF6B6B'       # Root user color
+export SLICK_PROMPT_SSH_COLOR='#7C8597'        # SSH session color
+export SLICK_PROMPT_TIME_ELAPSED_COLOR='#EED49F' # Command time color
+export SLICK_PROMPT_TOOLBOX_COLOR='#7EE6C3'    # Toolbx marker color
 ```
 
 #### Git Colors
 ```bash
-export SLICK_PROMPT_GIT_BRANCH_COLOR=3         # Branch name color
-export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2  # Git branch symbol color
-export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=160  # main/master branch color
-export SLICK_PROMPT_GIT_ACTION_COLOR=3         # Git action (merge, rebase) color
-export SLICK_PROMPT_GIT_STATUS_COLOR=5         # Modified files color
-export SLICK_PROMPT_GIT_STAGED_COLOR=7         # Staged files color
-export SLICK_PROMPT_GIT_REMOTE_COLOR=6         # Remote status color
-export SLICK_PROMPT_GIT_UNAME_COLOR=8          # Git username color
-export SLICK_PROMPT_GIT_AUTH_COLOR=red         # Git auth failed color
-export SLICK_PROMPT_GIT_OFFLINE_COLOR=3        # Git remote unreachable color
+export SLICK_PROMPT_GIT_BRANCH_COLOR='#F4BF75' # Branch name color
+export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR='#A6DA95' # Git branch symbol color
+export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR='#E5484D' # main/master branch color
+export SLICK_PROMPT_GIT_ACTION_COLOR='#EED49F' # Git action (merge, rebase) color
+export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6' # Modified files color
+export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4' # Staged files color
+export SLICK_PROMPT_GIT_REMOTE_COLOR='#8BD5CA' # Remote status color
+export SLICK_PROMPT_GIT_UNAME_COLOR='#7C8597'  # Git username color
+export SLICK_PROMPT_GIT_AUTH_COLOR='#FF6B6B'   # Git auth failed color
+export SLICK_PROMPT_GIT_OFFLINE_COLOR='#EED49F' # Git remote unreachable color
 ```
 
 `SLICK_PROMPT_GIT_BRANCH_SYMBOL` is printed immediately before the branch name, for example ` main`. The default is ``. In `zsh`, you can set it safely with `export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'`, or disable it with `export SLICK_PROMPT_GIT_BRANCH_SYMBOL=""`.
 
-The branch symbol color comes from `SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR`, which defaults to `2` (green). The branch text uses `SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR` for `main`/`master`, and `SLICK_PROMPT_GIT_BRANCH_COLOR` for other branches. `SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR` is still supported as a deprecated fallback alias for compatibility.
+The branch symbol color comes from `SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR`, which defaults to `#A6DA95` (green). The branch text uses `SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR` for `main`/`master`, and `SLICK_PROMPT_GIT_BRANCH_COLOR` for other branches. `SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR` is still supported as a deprecated fallback alias for compatibility.
 
 `PIPENV_ACTIVE_COLOR` is still honored as a legacy fallback, but `SLICK_PROMPT_PYTHON_ENV_COLOR` is the preferred setting for Python environments.
+
+#### Default look: Nerd Font and truecolor
+
+Out of the box slick uses [Nerd Font](https://www.nerdfonts.com/) glyphs and a pastel truecolor (`#RRGGBB`) palette tuned for dark backgrounds.
+
+Default symbols that need a Nerd Font (v3 or newer):
+
+| Marker | Default symbol | Default color |
+|---|---|---|
+| DevPod | `oct-package` (U+F487) | `#B4A7FF` |
+| Kubernetes | `md-kubernetes` (U+F10FE) | `#5B8DEF` |
+| AWS | `md-aws` (U+F0E0F) | `#FF9900` |
+| Python | `md-language_python` (U+F0320) | `#FFD43B` |
+| Ansible | `md-ansible` (U+F109A) | `#FF5F5F` |
+| Toolbx | `md-toolbox` (U+F09AC) | `#7EE6C3` |
+| Git branch | `pl-branch` (U+E0A0) | `#A6DA95` |
+| Git auth failed | `oct-lock` (U+F456) | `#FF6B6B` |
+| Git remote unreachable | `md-alert` (U+F0026) | `#EED49F` |
+| Git ahead / behind | `fa-long_arrow_up` (U+F176) / `fa-long_arrow_down` (U+F175) | `#8BD5CA` |
+| Elapsed time | `oct-stopwatch` (U+F520) | `#EED49F` |
+
+AWS and Python use their brand colors; DevPod purple, Kubernetes blue and Ansible red are lightened versions of theirs. The remaining default colors are listed under [Colors](#colors) and [Git Colors](#git-colors).
+
+These defaults assume three things about your terminal:
+
+- **A Nerd Font.** Without one the symbols render as empty boxes.
+- **Truecolor (24-bit) support.** Ghostty, Alacritty, kitty, foot, WezTerm and iTerm2 have it. On a terminal without it, zsh may show the wrong color or none.
+- **A dark background.** Hex colors are fixed and do not follow your terminal theme, so the pale defaults are hard to read on a light theme.
+
+If any of these does not hold, switch every default back at once with the classic theme:
+
+```bash
+export SLICK_PROMPT_THEME=classic
+```
+
+The classic theme restores the defaults used before 0.28.0: 256-color codes that follow your terminal theme, and plain Unicode symbols (`☁`, `⎈`, `🐍`, `🅰`, `▣`, `🔒`, `⚠`, `⇡`, `⇣`), and shows no symbol before the elapsed time. The DevPod and git branch symbols were Nerd Font glyphs then too and stay that way; set `SLICK_PROMPT_DEVPOD_SYMBOL` and `SLICK_PROMPT_GIT_BRANCH_SYMBOL` yourself if you have no Nerd Font. Any `SLICK_PROMPT_*` variable you set still wins over the theme.
+
+To change only some defaults, set those variables in your `.zshrc`. Every symbol and color is a plain environment variable, and colors accept names, `0`-`255` codes or hex. The block below is a starting point that needs neither a Nerd Font nor truecolor. It is not identical to the classic theme: the context markers get the nearest 256-color brand colors where classic uses `7` for all of them, DevPod gets an emoji and the git branch symbol is turned off. Copy the parts you need:
+
+```bash
+# No Nerd Font: plain Unicode symbols ("" gives the text form, such as (k8s dev-cluster))
+export SLICK_PROMPT_K8S_SYMBOL="⎈"
+export SLICK_PROMPT_AWS_SYMBOL="☁"
+export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"
+export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"
+export SLICK_PROMPT_DEVPOD_SYMBOL="📦"
+export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"
+export SLICK_PROMPT_GIT_BRANCH_SYMBOL=""
+export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"
+export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"
+export SLICK_PROMPT_GIT_REMOTE_AHEAD="⇡"
+export SLICK_PROMPT_GIT_REMOTE_BEHIND="⇣"
+export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=""
+
+# No truecolor or a light theme: 256-color codes
+export SLICK_PROMPT_AGENT_COLOR=7
+export SLICK_PROMPT_AWS_COLOR=208
+export SLICK_PROMPT_K8S_COLOR=33
+export SLICK_PROMPT_PYTHON_ENV_COLOR=220
+export SLICK_PROMPT_ANSIBLE_COLOR=160
+export SLICK_PROMPT_DEVPOD_COLOR=147
+export SLICK_PROMPT_TOOLBOX_COLOR=3
+export SLICK_PROMPT_PATH_COLOR=74
+export SLICK_PROMPT_SYMBOL_COLOR=5
+export SLICK_PROMPT_VICMD_COLOR=3
+export SLICK_PROMPT_ROOT_COLOR=1
+export SLICK_PROMPT_SSH_COLOR=8
+export SLICK_PROMPT_ERROR_COLOR=196
+export SLICK_PROMPT_TIME_ELAPSED_COLOR=3
+export SLICK_PROMPT_GIT_BRANCH_COLOR=3
+export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2
+export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=160
+export SLICK_PROMPT_GIT_ACTION_COLOR=3
+export SLICK_PROMPT_GIT_STATUS_COLOR=5
+export SLICK_PROMPT_GIT_STAGED_COLOR=7
+export SLICK_PROMPT_GIT_REMOTE_COLOR=6
+export SLICK_PROMPT_GIT_UNAME_COLOR=8
+export SLICK_PROMPT_GIT_AUTH_COLOR=red
+export SLICK_PROMPT_GIT_OFFLINE_COLOR=3
+```
+
+The timestamp of the transient prompt has no setting of its own: it is `#7C8597`, or `8` with the classic theme.
 
 ### Example Configurations
 
@@ -298,7 +383,7 @@ See more examples in [envrc](envrc).
 
 ## Prompt Preview
 
-Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, and Python contexts while keeping your current `SLICK_PROMPT_*` settings:
+Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, a failed command, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
 
 ```bash
 just preview
@@ -317,6 +402,8 @@ SLICK_PREVIEW_AWS_REGION=eu-west-1 \
 SLICK_PREVIEW_KUBECONFIG_PRIMARY=/tmp/dev-cluster \
 SLICK_PREVIEW_KUBECONFIG_SECONDARY=/tmp/prod-cluster \
 SLICK_PREVIEW_PYTHON_ENV=.venv \
+SLICK_PREVIEW_ANSIBLE_INVENTORY=/tmp/hosts-prod.yml \
+SLICK_PREVIEW_AGENT=claude \
 just preview
 ```
 
@@ -359,14 +446,14 @@ Slick detects when it is running inside Fedora Toolbx and shows the toolbox name
 
 **Example:**
 ```bash
-(▣ codex) ~/projects/slick main
+(󰦬 codex) ~/projects/slick main
 ❯
 ```
 
 Configure the Toolbx marker:
 ```bash
-export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"   # Default
-export SLICK_PROMPT_TOOLBOX_COLOR=3       # Default
+export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'   # Default
+export SLICK_PROMPT_TOOLBOX_COLOR='#7EE6C3'    # Default
 ```
 
 ## DevPod Detection
@@ -384,56 +471,56 @@ If the default DevPod symbol does not render correctly in your README viewer, th
 Configure the DevPod marker:
 ```bash
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'      # Default
-export SLICK_PROMPT_DEVPOD_COLOR=7        # Default
+export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF' # Default
 ```
 
 ## AWS Detection
 
-Slick detects AWS context from environment variables. It prefers `AWS_PROFILE`, then `AWS_REGION`, then `AWS_DEFAULT_REGION`, and falls back to `(☁)` when only credential variables are present. The marker is rendered before the path.
+Slick detects AWS context from environment variables. It prefers `AWS_PROFILE`, then `AWS_REGION`, then `AWS_DEFAULT_REGION`, and falls back to `(󰸏)` when only credential variables are present. The marker is rendered before the path.
 
 **Examples:**
 ```bash
-(☁ prod) ~/projects/slick main
+(󰸏 prod) ~/projects/slick main
 ❯
 
-(☁ eu-central-1) ~/projects/slick main
+(󰸏 eu-central-1) ~/projects/slick main
 ❯
 ```
 
 Configure the AWS marker:
 ```bash
-export SLICK_PROMPT_AWS_SYMBOL="☁"        # Default; "" gives the text form (aws prod)
-export SLICK_PROMPT_AWS_COLOR=7           # Default
+export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'        # Default; "" gives the text form (aws prod)
+export SLICK_PROMPT_AWS_COLOR='#FF9900'   # Default
 ```
 
 ## Kubernetes Detection
 
-Slick detects Kubernetes context when `KUBECONFIG` is set. It uses the basename of the first kubeconfig path, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(⎈ dev-cluster)`. If the basename cannot be resolved, it falls back to `(⎈)`.
+Slick detects Kubernetes context when `KUBECONFIG` is set. It uses the basename of the first kubeconfig path, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(󱃾 dev-cluster)`. If the basename cannot be resolved, it falls back to `(󱃾)`.
 
 Configure the Kubernetes marker:
 ```bash
-export SLICK_PROMPT_K8S_SYMBOL="⎈"        # Default; "" gives the text form (k8s dev-cluster)
-export SLICK_PROMPT_K8S_COLOR=7           # Default
+export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'        # Default; "" gives the text form (k8s dev-cluster)
+export SLICK_PROMPT_K8S_COLOR='#5B8DEF'   # Default
 ```
 
 ## Python Environment Detection
 
-Slick shows the active Python environment as `(🐍 project)`. It reads the environment only, in this order: `VIRTUAL_ENV_PROMPT`, the directory name of `VIRTUAL_ENV`, then `PYENV_VERSION`. A project with a `.venv` directory shows nothing until the environment is activated.
+Slick shows the active Python environment as `(󰌠 project)`. It reads the environment only, in this order: `VIRTUAL_ENV_PROMPT`, the directory name of `VIRTUAL_ENV`, then `PYENV_VERSION`. A project with a `.venv` directory shows nothing until the environment is activated.
 
 Configure the Python marker:
 ```bash
-export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"   # Default; "" gives the text form (project)
-export SLICK_PROMPT_PYTHON_ENV_COLOR=7       # Default
+export SLICK_PROMPT_PYTHON_ENV_SYMBOL=$'\U000F0320'   # Default; "" gives the text form (project)
+export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B' # Default
 ```
 
 ## Ansible Detection
 
-Slick shows `(🅰)` when any `ANSIBLE_*` environment variable is set, for example `ANSIBLE_REMOTE_USER` exported by a project's `.envrc`. If `ANSIBLE_INVENTORY` is set, the basename of its first entry is added: `(🅰 hosts-prod.yml)`. Only the environment is checked; an `ansible.cfg` in the directory or an inventory passed with `-i` does not trigger the marker. It is rendered after the Kubernetes marker.
+Slick shows `(󱂚)` when any `ANSIBLE_*` environment variable is set, for example `ANSIBLE_REMOTE_USER` exported by a project's `.envrc`. If `ANSIBLE_INVENTORY` is set, the basename of its first entry is added: `(󱂚 hosts-prod.yml)`. Only the environment is checked; an `ansible.cfg` in the directory or an inventory passed with `-i` does not trigger the marker. It is rendered after the Kubernetes marker.
 
 Configure the Ansible marker:
 ```bash
-export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"    # Default; "" gives the text form (ansible)
-export SLICK_PROMPT_ANSIBLE_COLOR=7       # Default
+export SLICK_PROMPT_ANSIBLE_SYMBOL=$'\U000F109A'    # Default; "" gives the text form (ansible)
+export SLICK_PROMPT_ANSIBLE_COLOR='#FF5F5F' # Default
 ```
 
 ## Coding Agent Detection
@@ -452,7 +539,7 @@ The order is fixed. Agents inherit each other's environment, so a nested session
 ```bash
 export SLICK_PROMPT_AGENT_SYMBOL=🤖                   # Default symbol
 export SLICK_PROMPT_AGENT_SYMBOLS="claude=✳,codex=◎"  # Optional per-agent symbols
-export SLICK_PROMPT_AGENT_COLOR=7                     # Default
+export SLICK_PROMPT_AGENT_COLOR='#A9B1D6'      # Default
 ```
 
 With `SLICK_PROMPT_SHORT_CONTEXT=1` the marker shrinks to `(🤖)`.
@@ -473,6 +560,19 @@ export SLICK_PROMPT_PLAIN=1      # Always plain
 export SLICK_PROMPT_PLAIN=0      # Never plain
 ```
 
+Symbols made of icon-font glyphs (Nerd Font private-use characters, which is what most defaults are) are replaced by words in plain mode, because a program cannot tell what such a glyph depicts. Symbols you set to ordinary characters or emoji are kept.
+
+| Element | Plain mode with an icon-font symbol |
+|---|---|
+| AWS, Kubernetes, Ansible, Python | the text form: `(aws prod)`, `(k8s dev-cluster)`, `(ansible)`, `(project)` |
+| Toolbx, DevPod | `(toolbox codex)`, `(devpod hfile)` |
+| Coding agent (the default `🤖` is an emoji and is kept) | `(claude)` |
+| Git branch symbol | omitted |
+| Git auth failed / remote unreachable | `auth-failed` / `offline` |
+| Ahead / behind arrows | the built-in `⇡` / `⇣` |
+| Prompt symbol, root symbol, vi command mode symbol | `$`, `#`, `>` |
+| Elapsed-time symbol | omitted |
+
 The transient prompt is not used in plain mode, so the line is not rewritten when a command runs.
 
 ## Background Fetch
@@ -491,8 +591,8 @@ Slick automatically detects problems talking to the git remote and shows a marke
 
 | Marker | Meaning |
 | --- | --- |
-| 🔒 `SLICK_PROMPT_GIT_AUTH_SYMBOL` | The remote rejected your credentials (SSH key/token). |
-| ⚠ `SLICK_PROMPT_GIT_OFFLINE_SYMBOL` | The remote could not be reached at all (no network, DNS failure, host down). |
+|  `SLICK_PROMPT_GIT_AUTH_SYMBOL` | The remote rejected your credentials (SSH key/token). |
+| 󰀦 `SLICK_PROMPT_GIT_OFFLINE_SYMBOL` | The remote could not be reached at all (no network, DNS failure, host down). |
 
 Only one marker is shown at a time; an authentication failure takes precedence.
 
@@ -506,18 +606,18 @@ Only one marker is shown at a time; an authentication failure takes precedence.
 **Three-phase rendering:**
 1. **Phase 1 (0ms)**: Display prompt immediately with all local git info + cached remote status
 2. **Phase 2 (async)**: Git status updates (~10-50ms), then `git fetch` runs in the background
-3. **Phase 3 (async)**: Once the fetch settles, the ahead/behind counts (`⇡`/`⇣`) and the remote
+3. **Phase 3 (async)**: Once the fetch settles, the ahead/behind counts and the remote
    status marker are recomputed and the prompt is redrawn — but only if something actually changed
 
-Phase 3 is what makes `⇡`/`⇣` reflect commits that landed on the remote since your last fetch, so
+Phase 3 is what makes the ahead/behind arrows reflect commits that landed on the remote since your last fetch, so
 `cd`-ing into a repository shows whether you need to pull or push without waiting for a second prompt.
 
 Configure the markers:
 ```bash
-export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"    # Default
-export SLICK_PROMPT_GIT_AUTH_COLOR=red      # Default
-export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"  # Default
-export SLICK_PROMPT_GIT_OFFLINE_COLOR=3     # Default
+export SLICK_PROMPT_GIT_AUTH_SYMBOL=$'\uf456'         # Default
+export SLICK_PROMPT_GIT_AUTH_COLOR='#FF6B6B'   # Default
+export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0026'  # Default
+export SLICK_PROMPT_GIT_OFFLINE_COLOR='#EED49F' # Default
 ```
 
 See [TEST_README.md](TEST_README.md#test-auth-lock-detection) for testing instructions.

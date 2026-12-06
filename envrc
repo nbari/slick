@@ -42,6 +42,13 @@ export SLICK_PROMPT_GIT_FETCH=1
 # Default: 1
 #export SLICK_PROMPT_TRANSIENT=1
 
+# Theme
+# Default: unset (truecolor palette and Nerd Font symbols)
+# classic restores the previous defaults: 256-color codes and plain Unicode
+# symbols, for light themes or terminals without truecolor. Explicit settings
+# below still win over the theme.
+#export SLICK_PROMPT_THEME=classic
+
 # Cursor shape emitted by slick.zsh via DECSCUSR (\e[Ps q)
 # Default: dynamic (steady block in command/visual mode, steady bar otherwise)
 # Set to an empty string to disable cursor-shape output
@@ -77,26 +84,26 @@ export SLICK_PROMPT_VICMD_SYMBOL="❮"
 export SLICK_PROMPT_ROOT_SYMBOL="#"
 
 # Git remote ahead symbol (commits to push)
-# Default: ⇡ (\u{21e1})
-export SLICK_PROMPT_GIT_REMOTE_AHEAD="⇡"
+# Default:  (Nerd Font glyph U+F176)
+#export SLICK_PROMPT_GIT_REMOTE_AHEAD=$'\uf176'
 
 # Git remote behind symbol (commits to pull)
-# Default: ⇣ (\u{21e3})
-export SLICK_PROMPT_GIT_REMOTE_BEHIND="⇣"
+# Default:  (Nerd Font glyph U+F175)
+#export SLICK_PROMPT_GIT_REMOTE_BEHIND=$'\uf175'
 
 # Git authentication failed symbol
-# Default: 🔒
-export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"
+# Default:  (Nerd Font glyph U+F456)
+#export SLICK_PROMPT_GIT_AUTH_SYMBOL=$'\uf456'
 
 # Git remote unreachable symbol (network/DNS error, host down, fetch failed)
-# Default: ⚠ (\u{26a0})
+# Default: 󰀦 (Nerd Font glyph U+F0026)
 # Shown instead of the lock when the remote could not be contacted at all.
-#export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"
+#export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0026'
 
 # Toolbx marker symbol
-# Default: ▣
+# Default: 󰦬 (Nerd Font glyph U+F09AC)
 # Rendered as: (<symbol> <toolbox-name>)
-#export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"
+#export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'
 
 # DevPod marker symbol
 # Default: 
@@ -104,39 +111,40 @@ export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"
 #export SLICK_PROMPT_DEVPOD_SYMBOL=""
 
 # AWS marker symbol
-# Default: ☁
+# Default: 󰸏 (Nerd Font glyph U+F0E0F)
 # Rendered as: (<symbol> <profile-or-region>); set to "" for the text form (aws prod)
-#export SLICK_PROMPT_AWS_SYMBOL="☁"
+#export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'
 
 # Kubernetes marker symbol
-# Default: ⎈
+# Default: 󱃾 (Nerd Font glyph U+F10FE)
 # Rendered as: (<symbol> <kubeconfig-name>); set to "" for the text form (k8s dev-cluster)
-#export SLICK_PROMPT_K8S_SYMBOL="⎈"
+#export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'
 
 # Ansible marker symbol (shown when any ANSIBLE_* variable is set)
-# Default: 🅰
+# Default: 󱂚 (Nerd Font glyph U+F109A)
 # Rendered as: (<symbol>) or (<symbol> <inventory>); set to "" for the text form (ansible)
-#export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"
+#export SLICK_PROMPT_ANSIBLE_SYMBOL=$'\U000F109A'
 
 # Python environment marker symbol
-# Default: 🐍
+# Default: 󰌠 (Nerd Font glyph U+F0320)
 # Rendered as: (<symbol> <env-name>); set to "" for the text form (<env-name>)
-#export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"
+#export SLICK_PROMPT_PYTHON_ENV_SYMBOL=$'\U000F0320'
 
 # ==========================================
-# COLORS (256-color palette or named colors)
+# COLORS (256-color palette, named colors or #RRGGBB)
 # ==========================================
 # Named colors: black, red, green, yellow, blue, magenta, cyan, white
 # Or use numbers: 0-255 from 256-color palette
+# Or use #RRGGBB hex values on truecolor terminals
 # See: https://upload.wikimedia.org/wikipedia/commons/1/15/Xterm_256color_chart.svg
 
 # AWS marker color
-# Default: 7 (white/gray)
-#export SLICK_PROMPT_AWS_COLOR=7
+# Default: #FF9900 (AWS orange, truecolor; use e.g. 7 on terminals without it)
+#export SLICK_PROMPT_AWS_COLOR='#FF9900'
 
 # Error message color
-# Default: 196 (bright red)
-export SLICK_PROMPT_ERROR_COLOR=196
+# Default: #FF6B6B (soft red)
+export SLICK_PROMPT_ERROR_COLOR='#FF6B6B'
 
 # Coding-agent marker, shown when an agent (Claude Code, Codex, ...) started the shell
 # Detected from CODEX_SESSION_ID/CODEX_THREAD_ID, CLAUDECODE and AI_AGENT.
@@ -146,107 +154,111 @@ export SLICK_PROMPT_ERROR_COLOR=196
 #export SLICK_PROMPT_AGENT_SYMBOL=🤖
 # Per-agent symbols override the default one
 #export SLICK_PROMPT_AGENT_SYMBOLS="claude=✳,codex=◎"
-# Default: 7 (white/gray)
-#export SLICK_PROMPT_AGENT_COLOR=7
+# Default: #A9B1D6 (soft gray-blue)
+#export SLICK_PROMPT_AGENT_COLOR='#A9B1D6'
 
 # Plain prompt: one line, no colours or escape codes, ordinary trailing space
 # Default: auto (plain when a coding agent is detected); 1 = always, 0 = never
 #export SLICK_PROMPT_PLAIN=auto
 
 # DevPod marker color
-# Default: 7 (white/gray)
-#export SLICK_PROMPT_DEVPOD_COLOR=7
+# Default: #B4A7FF (lavender, truecolor; use e.g. 7 on terminals without it)
+#export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF'
 
 # Ansible marker color
-# Default: 7 (white/gray)
-#export SLICK_PROMPT_ANSIBLE_COLOR=7
+# Default: #FF5F5F (Ansible red, truecolor; use e.g. 7 on terminals without it)
+#export SLICK_PROMPT_ANSIBLE_COLOR='#FF5F5F'
 
 # Kubernetes marker color
-# Default: 7 (white/gray)
-#export SLICK_PROMPT_K8S_COLOR=7
+# Default: #5B8DEF (Kubernetes blue, truecolor; use e.g. 7 on terminals without it)
+#export SLICK_PROMPT_K8S_COLOR='#5B8DEF'
 
 # Path color
-# Default: 74 (cyan/teal)
-export SLICK_PROMPT_PATH_COLOR=74
+# Default: #7DBFE8 (sky blue)
+export SLICK_PROMPT_PATH_COLOR='#7DBFE8'
 
 # Python environment color (virtualenv/pyenv)
-# Default: 7 (white/gray)
+# Default: #FFD43B (Python yellow, truecolor; use e.g. 7 on terminals without it)
 # Preferred over legacy PIPENV_ACTIVE_COLOR
-export SLICK_PROMPT_PYTHON_ENV_COLOR=7
+#export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B'
 
 # Main symbol color
-# Default: 5 (magenta)
-export SLICK_PROMPT_SYMBOL_COLOR=magenta
+# Default: #F5BDE6 (pink)
+export SLICK_PROMPT_SYMBOL_COLOR='#F5BDE6'
 
 # Vi command mode color
-# Default: 3 (yellow)
-export SLICK_PROMPT_VICMD_COLOR=yellow
+# Default: #EED49F (soft yellow)
+export SLICK_PROMPT_VICMD_COLOR='#EED49F'
 
 # Root user color
-# Default: 1 (red)
-export SLICK_PROMPT_ROOT_COLOR=red
+# Default: #FF6B6B (soft red)
+export SLICK_PROMPT_ROOT_COLOR='#FF6B6B'
 
 # SSH session color
-# Default: 8 (gray)
-export SLICK_PROMPT_SSH_COLOR=8
+# Default: #7C8597 (slate)
+export SLICK_PROMPT_SSH_COLOR='#7C8597'
 
 # Command execution time color
-# Default: 3 (yellow)
-export SLICK_PROMPT_TIME_ELAPSED_COLOR=3
+# Default: #EED49F (soft yellow)
+export SLICK_PROMPT_TIME_ELAPSED_COLOR='#EED49F'
+
+# Command execution time symbol, shown before the duration
+# Default:  (Nerd Font glyph U+F520); set to "" to disable
+#export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'
 
 # Toolbx marker color
-# Default: 3 (yellow)
-#export SLICK_PROMPT_TOOLBOX_COLOR=3
+# Default: #7EE6C3 (mint)
+#export SLICK_PROMPT_TOOLBOX_COLOR='#7EE6C3'
 
 # ==========================================
 # GIT COLORS
 # ==========================================
 
 # Git branch name color
-# Default: 3 (yellow)
-export SLICK_PROMPT_GIT_BRANCH_COLOR=3
+# Default: #F4BF75 (yellow)
+export SLICK_PROMPT_GIT_BRANCH_COLOR='#F4BF75'
 
 # Git branch prefix symbol
 # Default:  (set to "" to disable)
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'
 
 # Git branch prefix symbol color
-# Default: 2 (green)
-export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR=2
+# Default: #A6DA95 (green)
+export SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR='#A6DA95'
 
 # Git main/master branch color
-# Default: 160 (red)
-export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR=160
+# Default: #E5484D (red)
+export SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR='#E5484D'
 # Deprecated fallback alias still supported:
-#export SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR=160
+#export SLICK_PROMPT_GIT_MASTER_BRANCH_COLOR='#E5484D'
 
 # Git action color (merge, rebase, etc.)
-# Default: 3 (yellow)
-export SLICK_PROMPT_GIT_ACTION_COLOR=3
+# Default: #EED49F (soft yellow)
+export SLICK_PROMPT_GIT_ACTION_COLOR='#EED49F'
 
 # Git status color (modified, untracked files)
-# Default: 5 (magenta)
-export SLICK_PROMPT_GIT_STATUS_COLOR=5
+# Default: #C6A0F6 (mauve)
+export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6'
 
 # Git staged files color
-# Default: 7 (gray/white)
-export SLICK_PROMPT_GIT_STAGED_COLOR=7
+# Default: #CDD6F4 (near white)
+export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4'
 
 # Git remote status color (ahead/behind)
-# Default: 6 (cyan)
-export SLICK_PROMPT_GIT_REMOTE_COLOR=6
+# Default: #8BD5CA (teal)
+export SLICK_PROMPT_GIT_REMOTE_COLOR='#8BD5CA'
 
 # Git user.name color
-# Default: 8 (gray)
-export SLICK_PROMPT_GIT_UNAME_COLOR=8
+# Default: #7C8597 (slate)
+export SLICK_PROMPT_GIT_UNAME_COLOR='#7C8597'
 
 # Git authentication failed color
-# Default: red
-export SLICK_PROMPT_GIT_AUTH_COLOR=red
+# Default: #FF6B6B (soft red)
+export SLICK_PROMPT_GIT_AUTH_COLOR='#FF6B6B'
 
 # Git remote unreachable color
-# Default: 3 (yellow)
-#export SLICK_PROMPT_GIT_OFFLINE_COLOR=3
+# Default: #EED49F (soft yellow)
+#export SLICK_PROMPT_GIT_OFFLINE_COLOR='#EED49F'
 
 # ==========================================
 # EXAMPLE CONFIGURATIONS

@@ -21,12 +21,12 @@ fn render(envs: &[(&str, &str)]) -> String {
 
 #[test]
 fn test_aws_marker_uses_the_default_symbol() {
-    assert!(render(&[("AWS_PROFILE", "prod")]).contains("%F{7}(☁ prod) "));
+    assert!(render(&[("AWS_PROFILE", "prod")]).contains("%F{#FF9900}(󰸏 prod) "));
     // Credentials only: nothing to name, so the symbol stands alone.
-    assert!(render(&[("AWS_ACCESS_KEY_ID", "x")]).contains("%F{7}(☁) "));
+    assert!(render(&[("AWS_ACCESS_KEY_ID", "x")]).contains("%F{#FF9900}(󰸏) "));
     assert!(
         render(&[("AWS_PROFILE", "prod"), ("SLICK_PROMPT_SHORT_CONTEXT", "1")])
-            .contains("%F{7}(☁) ")
+            .contains("%F{#FF9900}(󰸏) ")
     );
 }
 
@@ -43,22 +43,22 @@ fn test_aws_marker_symbol_and_color_are_configurable() {
 #[test]
 fn test_aws_marker_without_a_symbol_keeps_the_text_form() {
     let text = [("AWS_PROFILE", "prod"), ("SLICK_PROMPT_AWS_SYMBOL", "")];
-    assert!(render(&text).contains("%F{7}(aws prod) "));
+    assert!(render(&text).contains("%F{#FF9900}(aws prod) "));
 
     let mut short = text.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&short).contains("%F{7}(aws) "));
+    assert!(render(&short).contains("%F{#FF9900}(aws) "));
 }
 
 #[test]
 fn test_k8s_marker_uses_the_default_symbol() {
     let kubeconfig = [("KUBECONFIG", "/tmp/dev-cluster:/tmp/prod-cluster")];
-    assert!(render(&kubeconfig).contains("%F{7}(⎈ dev-cluster) "));
-    assert!(render(&[("KUBECONFIG", "/")]).contains("%F{7}(⎈) "));
+    assert!(render(&kubeconfig).contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
+    assert!(render(&[("KUBECONFIG", "/")]).contains("%F{#5B8DEF}(󱃾) "));
 
     let mut short = kubeconfig.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&short).contains("%F{7}(⎈) "));
+    assert!(render(&short).contains("%F{#5B8DEF}(󱃾) "));
 }
 
 #[test]
@@ -77,30 +77,30 @@ fn test_k8s_marker_without_a_symbol_keeps_the_text_form() {
         ("KUBECONFIG", "/tmp/dev-cluster"),
         ("SLICK_PROMPT_K8S_SYMBOL", ""),
     ];
-    assert!(render(&text).contains("%F{7}(k8s dev-cluster) "));
+    assert!(render(&text).contains("%F{#5B8DEF}(k8s dev-cluster) "));
 
     let mut short = text.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&short).contains("%F{7}(k8s) "));
+    assert!(render(&short).contains("%F{#5B8DEF}(k8s) "));
 }
 
 #[test]
 fn test_ansible_marker_appears_for_any_ansible_variable() {
-    assert!(!render(&[]).contains("🅰"));
-    assert!(render(&[("ANSIBLE_REMOTE_USER", "devops")]).contains("%F{7}(🅰) "));
+    assert!(!render(&[]).contains("󱂚"));
+    assert!(render(&[("ANSIBLE_REMOTE_USER", "devops")]).contains("%F{#FF5F5F}(󱂚) "));
     // Empty values and look-alike names do not count.
-    assert!(!render(&[("ANSIBLE_REMOTE_USER", "")]).contains("🅰"));
-    assert!(!render(&[("ANSIBLEX", "1"), ("MY_ANSIBLE_VAR", "1")]).contains("🅰"));
+    assert!(!render(&[("ANSIBLE_REMOTE_USER", "")]).contains("󱂚"));
+    assert!(!render(&[("ANSIBLEX", "1"), ("MY_ANSIBLE_VAR", "1")]).contains("󱂚"));
 }
 
 #[test]
 fn test_ansible_marker_names_the_inventory() {
     let inventory = [("ANSIBLE_INVENTORY", "inventory/hosts-prod.yml,extra.yml")];
-    assert!(render(&inventory).contains("%F{7}(🅰 hosts-prod.yml) "));
+    assert!(render(&inventory).contains("%F{#FF5F5F}(󱂚 hosts-prod.yml) "));
 
     let mut short = inventory.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&short).contains("%F{7}(🅰) "));
+    assert!(render(&short).contains("%F{#FF5F5F}(󱂚) "));
 }
 
 #[test]
@@ -121,18 +121,18 @@ fn test_ansible_marker_sits_between_k8s_and_python() {
         ("VIRTUAL_ENV", "/tmp/venvs/project"),
     ]);
     let position = |needle: &str| prompt.find(needle).expect(needle);
-    assert!(position("(⎈ dev)") < position("(🅰)"));
-    assert!(position("(🅰)") < position("(🐍 project)"));
+    assert!(position("(󱃾 dev)") < position("(󱂚)"));
+    assert!(position("(󱂚)") < position("(󰌠 project)"));
 }
 
 #[test]
 fn test_python_marker_uses_the_default_symbol() {
     let venv = [("VIRTUAL_ENV", "/tmp/venvs/project")];
-    assert!(render(&venv).contains("%F{7}(🐍 project) "));
+    assert!(render(&venv).contains("%F{#FFD43B}(󰌠 project) "));
 
     let mut short = venv.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&short).contains("%F{7}(🐍) "));
+    assert!(render(&short).contains("%F{#FFD43B}(󰌠) "));
 }
 
 #[test]
@@ -151,11 +151,11 @@ fn test_python_marker_without_a_symbol_keeps_the_text_form() {
         ("VIRTUAL_ENV", "/tmp/venvs/project"),
         ("SLICK_PROMPT_PYTHON_ENV_SYMBOL", ""),
     ];
-    assert!(render(&text).contains("%F{7}(project) "));
+    assert!(render(&text).contains("%F{#FFD43B}(project) "));
 
     let mut short = text.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
-    assert!(render(&short).contains("%F{7}(py) "));
+    assert!(render(&short).contains("%F{#FFD43B}(py) "));
 }
 
 /// A symbol is configuration, not data: prompt escapes in it are the user's
@@ -163,7 +163,7 @@ fn test_python_marker_without_a_symbol_keeps_the_text_form() {
 #[test]
 fn test_marker_names_are_escaped_next_to_symbols() {
     let prompt = render(&[("AWS_PROFILE", "$(id)%n")]);
-    assert!(prompt.contains(r"(☁ \$(id)%%n) "), "{prompt:?}");
+    assert!(prompt.contains(r"(󰸏 \$(id)%%n) "), "{prompt:?}");
 }
 
 #[test]

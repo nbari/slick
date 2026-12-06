@@ -45,6 +45,7 @@ const ALL_ENV_VARS: &[&str] = &[
     "SLICK_PROMPT_SYMBOL",
     "SLICK_PROMPT_SYMBOL_COLOR",
     "SLICK_PROMPT_TIME_ELAPSED_COLOR",
+    "SLICK_PROMPT_TIME_ELAPSED_SYMBOL",
     "SLICK_PROMPT_TOOLBOX_COLOR",
     "SLICK_PROMPT_TRANSIENT",
     "SLICK_PROMPT_TOOLBOX_SYMBOL",
@@ -135,7 +136,13 @@ fn test_get_env_special_chars() {
     assert_eq!(nbsp.chars().count(), 1);
 
     let toolbox_symbol = get_env("SLICK_PROMPT_TOOLBOX_SYMBOL");
-    assert_eq!(toolbox_symbol, "▣");
+    assert_eq!(toolbox_symbol, "\u{f09ac}");
+
+    let git_auth_symbol = get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL");
+    assert_eq!(git_auth_symbol, "\u{f456}");
+
+    assert_eq!(get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD"), "\u{f176}");
+    assert_eq!(get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND"), "\u{f175}");
 
     let devpod_symbol = get_env("SLICK_PROMPT_DEVPOD_SYMBOL");
     assert_eq!(devpod_symbol, "");
@@ -144,7 +151,7 @@ fn test_get_env_special_chars() {
     assert_eq!(git_branch_symbol, "");
 
     let git_branch_symbol_color = get_env("SLICK_PROMPT_GIT_BRANCH_SYMBOL_COLOR");
-    assert_eq!(git_branch_symbol_color, "2");
+    assert_eq!(git_branch_symbol_color, "#A6DA95");
 }
 
 #[test]

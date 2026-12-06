@@ -1,5 +1,8 @@
 use crate::{
-    context::{collect_context_markers, get_agent_name, plain_mode_enabled},
+    context::{
+        collect_context_markers, get_agent_name, plain_mode_enabled, readable_remote_marker,
+        readable_symbol, text_symbols_enabled, use_text_symbols,
+    },
     get_env, get_env_var,
 };
 use clap::ArgMatches;
@@ -27,7 +30,6 @@ struct Prompt {
     fetch_failed: bool,
 }
 
-const TRANSIENT_TIMESTAMP_COLOR: &str = "8";
 const INTERNAL_DOLLAR_PSVAR_ENV: &str = "_SLICK_PROMPT_PSVAR_DOLLAR";
 const INTERNAL_BACKTICK_PSVAR_ENV: &str = "_SLICK_PROMPT_PSVAR_BACKTICK";
 const INTERNAL_BACKSLASH_PSVAR_ENV: &str = "_SLICK_PROMPT_PSVAR_BACKSLASH";
@@ -239,7 +241,7 @@ fn append_branch(prompt: &mut String, branch: &str, encoding: PromptLiteralEncod
     } else {
         get_env("SLICK_PROMPT_GIT_BRANCH_COLOR")
     };
-    let branch_symbol = get_env("SLICK_PROMPT_GIT_BRANCH_SYMBOL");
+    let branch_symbol = readable_symbol(get_env("SLICK_PROMPT_GIT_BRANCH_SYMBOL"), "");
 
     if !branch_symbol.is_empty() {
         let _ = write!(
@@ -258,13 +260,12 @@ fn append_branch(prompt: &mut String, branch: &str, encoding: PromptLiteralEncod
 }
 
 fn prompt_symbol(keymap: &str, last_return_code: &str, is_root_user: bool) -> (String, String) {
-    let vicmd_symbol = get_env("SLICK_PROMPT_VICMD_SYMBOL");
     let symbol = if keymap == "vicmd" {
-        vicmd_symbol
+        readable_symbol(get_env("SLICK_PROMPT_VICMD_SYMBOL"), ">")
     } else if is_root_user {
-        get_env("SLICK_PROMPT_ROOT_SYMBOL")
+        readable_symbol(get_env("SLICK_PROMPT_ROOT_SYMBOL"), "#")
     } else {
-        get_env("SLICK_PROMPT_SYMBOL")
+        readable_symbol(get_env("SLICK_PROMPT_SYMBOL"), "$")
     };
 
     let color = if keymap == "vicmd" {
@@ -355,11 +356,19 @@ fn append_git_metadata(
     }
 
     if !deserialized.remote.is_empty() {
+        let ahead = get_env("SLICK_PROMPT_GIT_REMOTE_AHEAD");
+        let behind = get_env("SLICK_PROMPT_GIT_REMOTE_BEHIND");
+        let text = text_symbols_enabled();
+        let markers: Vec<String> = deserialized
+            .remote
+            .iter()
+            .map(|marker| readable_remote_marker(marker, ahead, behind, text))
+            .collect();
         let _ = write!(
             prompt,
             "%F{{{}}}{} ",
             get_env("SLICK_PROMPT_GIT_REMOTE_COLOR"),
-            deserialized.remote.join(" ")
+            markers.join(" ")
         );
     }
 
@@ -385,14 +394,14 @@ fn append_git_metadata(
             prompt,
             "%F{{{}}}{} ",
             get_env("SLICK_PROMPT_GIT_AUTH_COLOR"),
-            get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL")
+            readable_symbol(get_env("SLICK_PROMPT_GIT_AUTH_SYMBOL"), "auth-failed")
         );
     } else if deserialized.fetch_failed {
         let _ = write!(
             prompt,
             "%F{{{}}}{} ",
             get_env("SLICK_PROMPT_GIT_OFFLINE_COLOR"),
-            get_env("SLICK_PROMPT_GIT_OFFLINE_SYMBOL")
+            readable_symbol(get_env("SLICK_PROMPT_GIT_OFFLINE_SYMBOL"), "offline")
         );
     }
 }
@@ -404,10 +413,14 @@ fn append_elapsed(prompt: &mut String, time_elapsed: u64) {
     if time_elapsed > max_time {
         let _ = write!(
             prompt,
-            "%F{{{}}}{} ",
-            get_env("SLICK_PROMPT_TIME_ELAPSED_COLOR"),
-            compound_duration::format_dhms(time_elapsed)
+            "%F{{{}}}",
+            get_env("SLICK_PROMPT_TIME_ELAPSED_COLOR")
         );
+        let symbol = readable_symbol(get_env("SLICK_PROMPT_TIME_ELAPSED_SYMBOL"), "");
+        if !symbol.is_empty() {
+            let _ = write!(prompt, "{symbol} ");
+        }
+        let _ = write!(prompt, "{} ", compound_duration::format_dhms(time_elapsed));
     }
 }
 
@@ -459,7 +472,8 @@ fn build_transient_prompt(
     if !transient_timestamp.is_empty() {
         let _ = write!(
             prompt,
-            "%F{{{TRANSIENT_TIMESTAMP_COLOR}}}{transient_timestamp} "
+            "%F{{{}}}{transient_timestamp} ",
+            get_env("TRANSIENT_TIMESTAMP_COLOR")
         );
     }
 
@@ -646,9 +660,13 @@ pub fn display(matches: &ArgMatches) {
 
     let is_root_user = is_root();
     let is_remote_user = is_remote();
+    // In plain mode icon-font glyphs become words: a reader cannot tell what
+    // they depict. Set on every call so one render never affects the next.
+    let plain = plain_mode_enabled(get_env("SLICK_PROMPT_PLAIN"), get_agent_name().is_some());
+    use_text_symbols(plain);
     let (symbol, prompt_symbol_color) = prompt_symbol(&keymap, &last_return_code, is_root_user);
 
-    if plain_mode_enabled(get_env("SLICK_PROMPT_PLAIN"), get_agent_name().is_some()) {
+    if plain {
         // Same content as the full prompt; the transient form is not used.
         let rendered = build_full_prompt(
             &deserialized,
@@ -849,7 +867,7 @@ mod tests {
     fn test_append_branch_uses_separate_symbol_color() {
         let mut prompt = String::new();
         append_branch(&mut prompt, "main", PromptLiteralEncoding::Backslash);
-        assert_eq!(prompt, "%F{2} %F{160}main");
+        assert_eq!(prompt, "%F{#A6DA95} %F{#E5484D}main");
     }
 
     #[test]

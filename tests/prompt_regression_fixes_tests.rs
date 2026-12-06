@@ -176,7 +176,7 @@ fn test_untrusted_prompt_text_renders_literally_in_both_prompt_modes() {
         ("transition", "PROMPT_SUBST off-to-on transition"),
     ] {
         let rendered = render_with_zsh(&prompt, mode);
-        for literal in [branch, git_user, path_component, &format!("(☁ {context})")] {
+        for literal in [branch, git_user, path_component, &format!("(󰸏 {context})")] {
             assert!(
                 rendered.contains(literal),
                 "{description}: literal {literal:?} missing from rendered prompt: {rendered:?}"

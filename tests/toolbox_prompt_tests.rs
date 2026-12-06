@@ -57,7 +57,7 @@ fn test_toolbox_marker_renders_with_default_symbol_before_path() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let marker_index = stdout
-        .find("(▣ codex)")
+        .find("(󰦬 codex)")
         .expect("toolbox marker should be present");
     let path_index = stdout.find("%~").expect("path marker should be present");
 
@@ -129,10 +129,10 @@ fn test_toolbox_marker_precedes_virtual_env_marker() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let toolbox_index = stdout
-        .find("(▣ codex)")
+        .find("(󰦬 codex)")
         .expect("toolbox marker should be present");
     let venv_index = stdout
-        .find("(🐍 project)")
+        .find("(󰌠 project)")
         .expect("virtualenv marker should be present");
 
     assert!(toolbox_index < venv_index);
@@ -147,6 +147,8 @@ fn test_devpod_marker_renders_before_path() {
         .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
         .env("DEVPOD", "true")
         .env("DEVPOD_WORKSPACE_ID", "hfile")
+        .env_remove("SLICK_PROMPT_DEVPOD_SYMBOL")
+        .env_remove("SLICK_PROMPT_DEVPOD_COLOR")
         .output()
         .expect("Failed to execute slick");
 
@@ -159,6 +161,7 @@ fn test_devpod_marker_renders_before_path() {
     let path_index = stdout.find("%~").expect("path marker should be present");
 
     assert!(marker_index < path_index);
+    assert!(stdout.contains("%F{#B4A7FF}( hfile) "));
 }
 
 #[test]
@@ -201,7 +204,7 @@ fn test_devpod_marker_precedes_virtual_env_marker() {
         .find("( hfile)")
         .expect("devpod marker should be present");
     let venv_index = stdout
-        .find("(🐍 project)")
+        .find("(󰌠 project)")
         .expect("virtualenv marker should be present");
 
     assert!(devpod_index < venv_index);
@@ -222,7 +225,7 @@ fn test_virtualenv_marker_uses_configured_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{42}(🐍 project) "));
+    assert!(stdout.contains("%F{42}(󰌠 project) "));
 }
 
 #[test]
@@ -249,7 +252,7 @@ fn test_git_branch_renders_with_default_symbol() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(
-        "%F{2} %F{3}feature/test
+        "%F{#A6DA95} %F{#F4BF75}feature/test
 "
     ));
 }
@@ -279,7 +282,7 @@ fn test_git_branch_symbol_can_be_disabled_with_empty_string() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(
-        "%F{160}main
+        "%F{#E5484D}main
 "
     ));
     assert!(!stdout.contains(" main"));
@@ -310,7 +313,7 @@ fn test_git_branch_renders_with_custom_symbol() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(
-        "%F{2}git: %F{160}main
+        "%F{#A6DA95}git: %F{#E5484D}main
 "
     ));
 }
@@ -340,7 +343,7 @@ fn test_git_branch_symbol_uses_custom_color() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(
-        "%F{42} %F{3}feature/test
+        "%F{42} %F{#F4BF75}feature/test
 "
     ));
 }
@@ -371,7 +374,7 @@ fn test_git_main_branch_color_prefers_main_env_var() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(
-        "%F{2} %F{42}main
+        "%F{#A6DA95} %F{42}main
 "
     ));
 }
@@ -401,7 +404,7 @@ fn test_git_main_branch_color_falls_back_to_master_env_var() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains(
-        "%F{2} %F{99}main
+        "%F{#A6DA95} %F{99}main
 "
     ));
 }
@@ -421,7 +424,7 @@ fn test_pyenv_marker_renders_with_python_env_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{99}(🐍 project) "));
+    assert!(stdout.contains("%F{99}(󰌠 project) "));
 }
 
 #[test]
@@ -439,7 +442,7 @@ fn test_pipenv_marker_keeps_internal_hyphens() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(🐍 my-app) "));
+    assert!(stdout.contains("(󰌠 my-app) "));
     assert!(!stdout.contains("(my) "));
 }
 
@@ -459,7 +462,7 @@ fn test_python_env_color_falls_back_to_legacy_pipenv_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{88}(🐍 project) "));
+    assert!(stdout.contains("%F{88}(󰌠 project) "));
 }
 
 #[test]
@@ -493,7 +496,7 @@ fn test_pyenv_marker_uses_first_real_entry() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("(🐍 project) "));
+    assert!(stdout.contains("(󰌠 project) "));
     assert!(!stdout.contains("(system) "));
 }
 
@@ -512,8 +515,8 @@ fn test_pyenv_color_does_not_fall_back_to_legacy_pipenv_color() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{7}(🐍 project) "));
-    assert!(!stdout.contains("%F{88}(🐍 project) "));
+    assert!(stdout.contains("%F{#FFD43B}(󰌠 project) "));
+    assert!(!stdout.contains("%F{88}(󰌠 project) "));
 }
 
 #[test]
@@ -542,8 +545,8 @@ fn test_transient_prompt_renders_single_line_with_timestamp() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{8}2026-04-04T16:12:03+02:00 "));
-    assert!(stdout.contains("%F{74}%~ %F{2} %F{3}feature/test %F{196}$"));
+    assert!(stdout.contains("%F{#7C8597}2026-04-04T16:12:03+02:00 "));
+    assert!(stdout.contains("%F{#7DBFE8}%~ %F{#A6DA95} %F{#F4BF75}feature/test %F{#FF6B6B}$"));
     assert!(!stdout.contains("[M 10]"));
     assert!(!stdout.contains('\n'));
 }
@@ -574,8 +577,8 @@ fn test_transient_prompt_renders_single_line_with_short_timestamp() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{8}16:12:03 "));
-    assert!(stdout.contains("%F{74}%~ %F{2} %F{3}feature/test %F{196}$"));
+    assert!(stdout.contains("%F{#7C8597}16:12:03 "));
+    assert!(stdout.contains("%F{#7DBFE8}%~ %F{#A6DA95} %F{#F4BF75}feature/test %F{#FF6B6B}$"));
     assert!(!stdout.contains("[M 10]"));
     assert!(!stdout.contains('\n'));
 }
@@ -611,8 +614,8 @@ fn test_transient_prompt_keeps_context_markers_but_stays_compact() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{3}(▣ codex) "));
-    assert!(stdout.contains("%F{7}(🐍 project) "));
+    assert!(stdout.contains("%F{#7EE6C3}(󰦬 codex) "));
+    assert!(stdout.contains("%F{#FFD43B}(󰌠 project) "));
     assert!(!stdout.contains("[staged]"));
     assert!(!stdout.contains('\n'));
 }
@@ -632,12 +635,12 @@ fn test_aws_marker_renders_before_path_with_profile() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let aws_index = stdout
-        .find("(☁ prod)")
+        .find("(󰸏 prod)")
         .expect("aws marker should be present");
     let path_index = stdout.find("%~").expect("path marker should be present");
 
     assert!(aws_index < path_index);
-    assert!(stdout.contains("%F{7}(☁ prod) "));
+    assert!(stdout.contains("%F{#FF9900}(󰸏 prod) "));
 }
 
 #[test]
@@ -655,12 +658,12 @@ fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let k8s_index = stdout
-        .find("(⎈ dev-cluster)")
+        .find("(󱃾 dev-cluster)")
         .expect("k8s marker should be present");
     let path_index = stdout.find("%~").expect("path marker should be present");
 
     assert!(k8s_index < path_index);
-    assert!(stdout.contains("%F{7}(⎈ dev-cluster) "));
+    assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
 }
 
 #[test]
@@ -686,19 +689,19 @@ fn test_context_marker_order_includes_aws_and_k8s() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let toolbox_index = stdout
-        .find("(▣ codex)")
+        .find("(󰦬 codex)")
         .expect("toolbox marker should be present");
     let devpod_index = stdout
         .find("( hfile)")
         .expect("devpod marker should be present");
     let aws_index = stdout
-        .find("(☁ prod)")
+        .find("(󰸏 prod)")
         .expect("aws marker should be present");
     let k8s_index = stdout
-        .find("(⎈ dev-cluster)")
+        .find("(󱃾 dev-cluster)")
         .expect("k8s marker should be present");
     let python_index = stdout
-        .find("(🐍 project)")
+        .find("(󰌠 project)")
         .expect("python marker should be present");
 
     assert!(toolbox_index < devpod_index);
@@ -735,7 +738,7 @@ fn test_transient_prompt_includes_aws_and_k8s_markers() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{7}(☁ eu-central-1) "));
-    assert!(stdout.contains("%F{7}(⎈ dev-cluster) "));
+    assert!(stdout.contains("%F{#FF9900}(󰸏 eu-central-1) "));
+    assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
     assert!(!stdout.contains('\n'));
 }
