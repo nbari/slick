@@ -1,22 +1,8 @@
 use clap::{Arg, ArgAction, Command};
 use slick::{precmd, prompt};
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() {
-    let matches = Command::new("slick")
-        .version(env!("CARGO_PKG_VERSION"))
-        .long_version(env!("SLICK_LONG_VERSION"))
-        .subcommand_required(true)
-        .subcommand(
-            Command::new("precmd")
-                .about("precmd")
-                .override_help("Executed before each prompt."),
-        )
-        .subcommand(
-            Command::new("prompt")
-                .about("prompt")
-                .override_help(
-                    r#"Builds the prompt, render is affected by this environment vars:
+/// Help of the `prompt` subcommand: every setting with its default value.
+const PROMPT_HELP: &str = r#"Builds the prompt, render is affected by this environment vars:
 
 The default values are:
 
@@ -53,6 +39,7 @@ The default values are:
     SLICK_PROMPT_ANSIBLE_SYMBOL=󱂚 (set to "" for the text form: (ansible))
     SLICK_PROMPT_K8S_COLOR=#5B8DEF
     SLICK_PROMPT_K8S_SYMBOL=󱃾 (set to "" for the text form: (k8s dev-cluster))
+    SLICK_PROMPT_K8S_FULL_CONTEXT=0 (if set to 1 shows the whole context name instead of the shortened one)
     SLICK_PROMPT_GIT_UNAME_COLOR=#7C8597
     SLICK_PROMPT_NON_BREAKING_SPACE="\u{a0}"
     SLICK_PROMPT_PATH_COLOR=#7DBFE8
@@ -76,8 +63,23 @@ The default values are:
     SLICK_PROMPT_VICMD_COLOR=#EED49F
     SLICK_PROMPT_VICMD_SYMBOL=">"
     PIPENV_ACTIVE_COLOR=#FFD43B (legacy fallback)
-"#,
-                )
+"#;
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    let matches = Command::new("slick")
+        .version(env!("CARGO_PKG_VERSION"))
+        .long_version(env!("SLICK_LONG_VERSION"))
+        .subcommand_required(true)
+        .subcommand(
+            Command::new("precmd")
+                .about("precmd")
+                .override_help("Executed before each prompt."),
+        )
+        .subcommand(
+            Command::new("prompt")
+                .about("prompt")
+                .override_help(PROMPT_HELP)
                 .arg(
                     Arg::new("transient")
                         .long("transient")

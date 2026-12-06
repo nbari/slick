@@ -198,6 +198,7 @@ export SLICK_PROMPT_NON_BREAKING_SPACE=$' ' # Non-breaking space character (def
 export SLICK_PROMPT_CURSOR_SHAPE=dynamic       # Block in command/visual mode, bar otherwise
 export SLICK_PROMPT_TRANSIENT=1                # Compact previous prompt in scrollback (0=disable)
 export SLICK_PROMPT_THEME=                     # classic = previous 256-color defaults and plain Unicode symbols
+export SLICK_PROMPT_K8S_FULL_CONTEXT=0         # Show the whole Kubernetes context name (1) instead of the shortened one
 export SLICK_PROMPT_SHORT_CONTEXT=0            # Shorten context markers like (󰸏 prod) -> (󰸏)
 export SLICK_PROMPT_SHORT_PATH=0               # Compact path like ~/p/r/slick (1=short, 0=full %~)
 export SLICK_PROMPT_SHORT_TIMESTAMP=0          # Show only time in transient prompt (1=HH:MM:SS, 0=ISO8601)
@@ -401,6 +402,7 @@ SLICK_PREVIEW_AWS_PROFILE=prod \
 SLICK_PREVIEW_AWS_REGION=eu-west-1 \
 SLICK_PREVIEW_KUBECONFIG_PRIMARY=/tmp/dev-cluster \
 SLICK_PREVIEW_KUBECONFIG_SECONDARY=/tmp/prod-cluster \
+SLICK_PREVIEW_K8S_CONTEXT=dev-01-api.example.ts.net \
 SLICK_PREVIEW_PYTHON_ENV=.venv \
 SLICK_PREVIEW_ANSIBLE_INVENTORY=/tmp/hosts-prod.yml \
 SLICK_PREVIEW_AGENT=claude \
@@ -495,12 +497,23 @@ export SLICK_PROMPT_AWS_COLOR='#FF9900'   # Default
 
 ## Kubernetes Detection
 
-Slick detects Kubernetes context when `KUBECONFIG` is set. It uses the basename of the first kubeconfig path, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(󱃾 dev-cluster)`. If the basename cannot be resolved, it falls back to `(󱃾)`.
+Slick shows a Kubernetes marker when `KUBECONFIG` is set. Nothing is shown when it is unset, even if `~/.kube/config` exists.
+
+The marker shows the current context, the one `kubectl config current-context` prints: the `current-context` of the first file listed in `KUBECONFIG` that sets one. Slick reads that line from the file itself and never runs `kubectl`, so the prompt stays fast. Long names are shortened: a name is cut at its first dot, and an EKS ARN shows only its cluster name.
+
+| Current context | Shown as |
+|---|---|
+| `dev` | `(󱃾 dev)` |
+| `uk-dev-01-api.example.ts.net` | `(󱃾 uk-dev-01-api)` |
+| `arn:aws:eks:eu-central-1:123456789012:cluster/prod` | `(󱃾 prod)` |
+
+When no listed file sets a context (or none can be read), the marker falls back to the file name of the first entry, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(󱃾 dev-cluster)`. If that cannot be resolved either, it shows `(󱃾)`.
 
 Configure the Kubernetes marker:
 ```bash
 export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'        # Default; "" gives the text form (k8s dev-cluster)
 export SLICK_PROMPT_K8S_COLOR='#5B8DEF'   # Default
+export SLICK_PROMPT_K8S_FULL_CONTEXT=0    # Default; 1 shows the whole context name
 ```
 
 ## Python Environment Detection

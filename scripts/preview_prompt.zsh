@@ -15,6 +15,7 @@ SLICK_PREVIEW_AWS_PROFILE=${SLICK_PREVIEW_AWS_PROFILE:-${SLICK_PREVIEW_AWS_LABEL
 SLICK_PREVIEW_AWS_REGION=${SLICK_PREVIEW_AWS_REGION:-eu-central-1}
 SLICK_PREVIEW_KUBECONFIG_PRIMARY=${SLICK_PREVIEW_KUBECONFIG_PRIMARY:-${SLICK_PREVIEW_KUBECONFIG:-/tmp/dev-cluster}}
 SLICK_PREVIEW_KUBECONFIG_SECONDARY=${SLICK_PREVIEW_KUBECONFIG_SECONDARY:-/tmp/prod-cluster}
+SLICK_PREVIEW_K8S_CONTEXT=${SLICK_PREVIEW_K8S_CONTEXT:-dev-01-api.example.ts.net}
 SLICK_PREVIEW_PYTHON_ENV=${SLICK_PREVIEW_PYTHON_ENV:-venv}
 SLICK_PREVIEW_ANSIBLE_INVENTORY=${SLICK_PREVIEW_ANSIBLE_INVENTORY:-/tmp/hosts-prod.yml}
 SLICK_PREVIEW_AGENT=${SLICK_PREVIEW_AGENT:-claude}
@@ -110,6 +111,7 @@ Optional environment overrides:
   SLICK_PREVIEW_AWS_REGION=eu-west-1
   SLICK_PREVIEW_KUBECONFIG_PRIMARY=/tmp/dev-cluster
   SLICK_PREVIEW_KUBECONFIG_SECONDARY=/tmp/prod-cluster
+  SLICK_PREVIEW_K8S_CONTEXT=dev-01-api.example.ts.net
   SLICK_PREVIEW_PYTHON_ENV=.venv
   SLICK_PREVIEW_ANSIBLE_INVENTORY=/tmp/hosts-prod.yml
   SLICK_PREVIEW_AGENT=claude
@@ -133,6 +135,7 @@ setup_toolbox_fixture() {
   TOOLBOX_TMP=$(mktemp -d)
   : > "$TOOLBOX_TMP/.toolboxenv"
   printf 'engine="podman"\nname="%s"\nid="preview"\n' "$SLICK_PREVIEW_TOOLBOX_NAME" > "$TOOLBOX_TMP/.containerenv"
+  printf 'apiVersion: v1\ncurrent-context: %s\nkind: Config\n' "$SLICK_PREVIEW_K8S_CONTEXT" > "$TOOLBOX_TMP/kubeconfig"
 }
 
 preview_kubeconfig() {
@@ -215,8 +218,13 @@ show_examples() {
     AWS_PROFILE="$SLICK_PREVIEW_AWS_PROFILE"
   show_example "AWS (region fallback)" \
     AWS_REGION="$SLICK_PREVIEW_AWS_REGION"
-  show_example "Kubernetes" \
+  show_example "Kubernetes (file name, no current context)" \
     KUBECONFIG="$SLICK_PREVIEW_KUBECONFIG_PRIMARY"
+  show_example "Kubernetes (current context, shortened)" \
+    KUBECONFIG="$TOOLBOX_TMP/kubeconfig"
+  show_example "Kubernetes (current context, full name)" \
+    KUBECONFIG="$TOOLBOX_TMP/kubeconfig" \
+    SLICK_PROMPT_K8S_FULL_CONTEXT=1
   show_example "Kubernetes (multi-file)" \
     KUBECONFIG="$kubeconfig"
   show_example "Toolbx + Python" \

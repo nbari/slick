@@ -1,6 +1,7 @@
 use crate::{get_env, get_env_var, get_env_var_or};
 use std::{
     fs,
+    io::Read as _,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -405,9 +406,91 @@ fn get_aws_label() -> Option<String> {
     )
 }
 
-fn get_k8s_label_from_kubeconfig(kubeconfig: &str) -> Option<String> {
+/// Kubeconfig files larger than this are not read for their context.
+const KUBECONFIG_MAX_BYTES: u64 = 1024 * 1024;
+/// Longest context name shown, in characters.
+const K8S_CONTEXT_MAX_LEN: usize = 64;
+
+/// The `current-context` of a kubeconfig document, YAML or JSON.
+///
+/// Only the top-level key is looked for, with a line scan: the prompt needs
+/// one value and must stay fast, so the file is not parsed as YAML.
+fn parse_current_context(kubeconfig: &str) -> Option<String> {
+    kubeconfig.lines().find_map(|line| {
+        let value = line
+            .strip_prefix("current-context:")
+            .or_else(|| line.trim_start().strip_prefix("\"current-context\":"))?
+            .trim()
+            .trim_end_matches(',')
+            .trim_end();
+        let value = match value.as_bytes() {
+            [quote @ (b'"' | b'\''), ..] => {
+                let quote = char::from(*quote);
+                value.get(1..)?.split(quote).next()?
+            }
+            // An unquoted YAML scalar ends where a comment starts.
+            _ => value.split(" #").next()?.trim_end(),
+        };
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
+/// The context `kubectl` would use: the first `current-context` set by a file
+/// listed in `KUBECONFIG`. Missing, unreadable and oversized files are skipped.
+fn current_k8s_context(kubeconfig: &str) -> Option<String> {
+    kubeconfig
+        .split(':')
+        .filter(|path| !path.trim().is_empty())
+        .find_map(|path| {
+            let file = fs::File::open(path.trim()).ok()?;
+            let mut content = String::new();
+            file.take(KUBECONFIG_MAX_BYTES)
+                .read_to_string(&mut content)
+                .ok()?;
+            parse_current_context(&content)
+        })
+}
+
+/// A context name fit for the prompt: without control characters, at most
+/// `K8S_CONTEXT_MAX_LEN` characters, and shortened unless `full` is set.
+///
+/// Shortening keeps the cluster name of an EKS ARN
+/// (`arn:aws:eks:region:account:cluster/name`) and otherwise cuts at the
+/// first dot, so `dev-01-api.example.ts.net` becomes `dev-01-api`.
+fn display_k8s_context(context: &str, full: bool) -> Option<String> {
+    let shortened = if full {
+        context
+    } else if let Some((arn, cluster)) = context.rsplit_once(":cluster/")
+        && arn.starts_with("arn:")
+        && !cluster.is_empty()
+    {
+        cluster
+    } else {
+        match context.split_once('.') {
+            Some((host, _)) if !host.is_empty() => host,
+            _ => context,
+        }
+    };
+    let name: String = shortened
+        .chars()
+        .filter(|character| !character.is_control())
+        .take(K8S_CONTEXT_MAX_LEN)
+        .collect();
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// Kubernetes label for `KUBECONFIG`: `k8s <current context>`, or when no
+/// listed file sets one, `k8s <file name of the first entry>`.
+fn get_k8s_label_from_kubeconfig(kubeconfig: &str, full_context: bool) -> Option<String> {
     if kubeconfig.is_empty() {
         return None;
+    }
+
+    if let Some(context) = current_k8s_context(kubeconfig)
+        .and_then(|context| display_k8s_context(&context, full_context))
+    {
+        return Some(format!("k8s {context}"));
     }
 
     let first_path = kubeconfig.split(':').next().unwrap_or_default().trim();
@@ -424,7 +507,10 @@ fn get_k8s_label_from_kubeconfig(kubeconfig: &str) -> Option<String> {
 }
 
 fn get_k8s_label() -> Option<String> {
-    get_k8s_label_from_kubeconfig(&get_env_var("KUBECONFIG"))
+    get_k8s_label_from_kubeconfig(
+        &get_env_var("KUBECONFIG"),
+        get_env("SLICK_PROMPT_K8S_FULL_CONTEXT") == "1",
+    )
 }
 
 /// Ansible label from the environment: `ansible <inventory>` when
@@ -554,14 +640,15 @@ mod tests {
     #![allow(clippy::expect_used)]
 
     use super::{
+        K8S_CONTEXT_MAX_LEN, display_k8s_context, format_context_marker,
+        get_aws_label_from_env_vars, get_devpod_name_from_env_vars, get_k8s_label_from_kubeconfig,
+        get_toolbox_name_from_paths, parse_current_context, parse_pyenv_name, parse_toolbox_name,
+        parse_virtual_env_name, strip_pipenv_hash_suffix,
+    };
+    use super::{
         agent_name_from_ai_agent, agent_symbol_for, format_python_marker, format_symbol_marker,
         get_agent_name_from_env_vars, get_ansible_label_from_env_vars, has_private_use,
         plain_mode_enabled, readable_remote_marker, sanitize_agent_name, symbol_or_fallback,
-    };
-    use super::{
-        format_context_marker, get_aws_label_from_env_vars, get_devpod_name_from_env_vars,
-        get_k8s_label_from_kubeconfig, get_toolbox_name_from_paths, parse_pyenv_name,
-        parse_toolbox_name, parse_virtual_env_name, strip_pipenv_hash_suffix,
     };
     use std::fs;
     use tempfile::tempdir;
@@ -952,9 +1039,107 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_current_context_reads_the_top_level_key() {
+        for (kubeconfig, expected) in [
+            (
+                "apiVersion: v1\ncurrent-context: dev\nkind: Config\n",
+                Some("dev"),
+            ),
+            ("current-context: \"quoted name\"\n", Some("quoted name")),
+            ("current-context: 'single'  # note\n", Some("single")),
+            ("current-context: dev # the dev cluster\n", Some("dev")),
+            ("current-context:   spaced  \r\n", Some("spaced")),
+            (
+                "{\n  \"current-context\": \"json-ctx\",\n  \"kind\": \"Config\"\n}",
+                Some("json-ctx"),
+            ),
+            // Unset, empty, or only present as a nested key or a longer one.
+            ("kind: Config\n", None),
+            ("current-context: \"\"\n", None),
+            ("current-context:\n", None),
+            ("contexts:\n- context:\n    current-context: nested\n", None),
+            ("current-context-backup: old\n", None),
+            ("", None),
+        ] {
+            assert_eq!(
+                parse_current_context(kubeconfig).as_deref(),
+                expected,
+                "{kubeconfig:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_display_k8s_context_shortens_long_names() {
+        for (context, full, expected) in [
+            ("dev", false, Some("dev")),
+            ("uk-dev-01-api.example.ts.net", false, Some("uk-dev-01-api")),
+            (
+                "uk-dev-01-api.example.ts.net",
+                true,
+                Some("uk-dev-01-api.example.ts.net"),
+            ),
+            (
+                "arn:aws:eks:eu-central-1:123456789012:cluster/prod",
+                false,
+                Some("prod"),
+            ),
+            (
+                "arn:aws:eks:eu-central-1:123456789012:cluster/prod",
+                true,
+                Some("arn:aws:eks:eu-central-1:123456789012:cluster/prod"),
+            ),
+            ("admin@fi-prod-01", false, Some("admin@fi-prod-01")),
+            (".hidden", false, Some(".hidden")),
+            ("a\u{1b}[31mb\u{7}", false, Some("a[31mb")),
+            ("\u{1b}", false, None),
+        ] {
+            assert_eq!(
+                display_k8s_context(context, full).as_deref(),
+                expected,
+                "{context:?}"
+            );
+        }
+        let long = "x".repeat(200);
+        assert_eq!(
+            display_k8s_context(&long, true).map(|name| name.len()),
+            Some(K8S_CONTEXT_MAX_LEN)
+        );
+    }
+
+    #[test]
+    fn test_get_k8s_label_prefers_the_current_context() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let write = |name: &str, content: &str| {
+            let path = dir.path().join(name);
+            fs::write(&path, content).expect("write kubeconfig");
+            path.to_string_lossy().into_owned()
+        };
+        let without = write("no-context", "kind: Config\n");
+        let dev = write("kubeconfig", "current-context: dev.example.net\n");
+        let prod = write("other", "current-context: prod\n");
+        let missing = dir.path().join("missing").to_string_lossy().into_owned();
+
+        // The first file that sets a context wins, as with kubectl.
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&format!("{missing}:{without}:{dev}:{prod}"), false),
+            Some("k8s dev".to_string())
+        );
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&dev, true),
+            Some("k8s dev.example.net".to_string())
+        );
+        // No context anywhere: the file name of the first entry, as before.
+        assert_eq!(
+            get_k8s_label_from_kubeconfig(&format!("{without}:{missing}"), false),
+            Some("k8s no-context".to_string())
+        );
+    }
+
+    #[test]
     fn test_get_k8s_label_uses_first_kubeconfig_basename() {
         assert_eq!(
-            get_k8s_label_from_kubeconfig("/tmp/dev:/tmp/prod"),
+            get_k8s_label_from_kubeconfig("/nonexistent/dev:/nonexistent/prod", false),
             Some("k8s dev".to_string())
         );
     }
@@ -962,18 +1147,21 @@ mod tests {
     #[test]
     fn test_get_k8s_label_falls_back_when_first_entry_is_empty() {
         assert_eq!(
-            get_k8s_label_from_kubeconfig(":/tmp/prod"),
+            get_k8s_label_from_kubeconfig(":/nonexistent/prod", false),
             Some("k8s".to_string())
         );
     }
 
     #[test]
     fn test_get_k8s_label_falls_back_when_basename_is_missing() {
-        assert_eq!(get_k8s_label_from_kubeconfig("/"), Some("k8s".to_string()));
+        assert_eq!(
+            get_k8s_label_from_kubeconfig("/", false),
+            Some("k8s".to_string())
+        );
     }
 
     #[test]
     fn test_get_k8s_label_returns_none_when_unset() {
-        assert_eq!(get_k8s_label_from_kubeconfig(""), None);
+        assert_eq!(get_k8s_label_from_kubeconfig("", false), None);
     }
 }

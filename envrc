@@ -117,8 +117,15 @@ export SLICK_PROMPT_ROOT_SYMBOL="#"
 
 # Kubernetes marker symbol
 # Default: 󱃾 (Nerd Font glyph U+F10FE)
-# Rendered as: (<symbol> <kubeconfig-name>); set to "" for the text form (k8s dev-cluster)
+# Rendered as: (<symbol> <context>); set to "" for the text form (k8s dev-cluster)
+# <context> is the current-context of the first KUBECONFIG file that sets one,
+# or the file name of the first KUBECONFIG entry when none does.
 #export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'
+
+# Kubernetes context name
+# Default: 0 (shortened: cut at the first dot; an EKS ARN shows its cluster name)
+# Set to 1 to show the whole context name
+#export SLICK_PROMPT_K8S_FULL_CONTEXT=0
 
 # Ansible marker symbol (shown when any ANSIBLE_* variable is set)
 # Default: 󱂚 (Nerd Font glyph U+F109A)

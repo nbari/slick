@@ -666,6 +666,74 @@ fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
     assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
 }
 
+/// Renders the prompt with `KUBECONFIG` pointing at a file with `content`.
+fn render_with_kubeconfig(content: &str, envs: &[(&str, &str)]) -> String {
+    let dir = tempdir().expect("temp dir");
+    let kubeconfig = dir.path().join("kubeconfig");
+    fs::write(&kubeconfig, content).expect("write kubeconfig");
+
+    let output = Command::new(get_slick_binary())
+        .env("SLICK_PROMPT_AGENT", "0")
+        .env("SLICK_PROMPT_PLAIN", "0")
+        .env("SLICK_PROMPT_SHORT_CONTEXT", "0")
+        .env_remove("SLICK_PROMPT_K8S_FULL_CONTEXT")
+        .env_remove("SLICK_PROMPT_K8S_SYMBOL")
+        .env_remove("SLICK_PROMPT_K8S_COLOR")
+        .env_remove("SLICK_PROMPT_THEME")
+        .args(["prompt", "-e", "0", "-r", "0", "-k", "main", "-d", ""])
+        .env("KUBECONFIG", &kubeconfig)
+        .envs(envs.iter().copied())
+        .output()
+        .expect("Failed to execute slick");
+    assert!(output.status.success());
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn test_k8s_marker_shows_the_current_context() {
+    let kubeconfig =
+        "apiVersion: v1\ncurrent-context: uk-dev-01-api.example.ts.net\nkind: Config\n";
+
+    // Shortened at the first dot by default.
+    let prompt = render_with_kubeconfig(kubeconfig, &[]);
+    assert!(
+        prompt.contains("%F{#5B8DEF}(\u{f10fe} uk-dev-01-api) "),
+        "{prompt:?}"
+    );
+
+    let full = render_with_kubeconfig(kubeconfig, &[("SLICK_PROMPT_K8S_FULL_CONTEXT", "1")]);
+    assert!(
+        full.contains("(\u{f10fe} uk-dev-01-api.example.ts.net) "),
+        "{full:?}"
+    );
+
+    // The short context form stays the symbol alone.
+    let short = render_with_kubeconfig(kubeconfig, &[("SLICK_PROMPT_SHORT_CONTEXT", "1")]);
+    assert!(short.contains("%F{#5B8DEF}(\u{f10fe}) "), "{short:?}");
+
+    let text = render_with_kubeconfig(kubeconfig, &[("SLICK_PROMPT_K8S_SYMBOL", "")]);
+    assert!(text.contains("(k8s uk-dev-01-api) "), "{text:?}");
+
+    let plain = render_with_kubeconfig(kubeconfig, &[("SLICK_PROMPT_PLAIN", "1")]);
+    assert!(plain.starts_with("(k8s uk-dev-01-api) "), "{plain:?}");
+}
+
+#[test]
+fn test_k8s_marker_falls_back_to_the_file_name_without_a_context() {
+    let prompt = render_with_kubeconfig("apiVersion: v1\nkind: Config\n", &[]);
+    assert!(prompt.contains("(\u{f10fe} kubeconfig) "), "{prompt:?}");
+}
+
+#[test]
+fn test_k8s_context_cannot_inject_prompt_sequences() {
+    let prompt = render_with_kubeconfig("current-context: \"%F{1}$(id)`x`%n\"\n", &[]);
+    // Every metacharacter arrives escaped, so zsh prints the name literally.
+    assert!(
+        prompt.contains("(\u{f10fe} %%F{1}\\$(id)\\`x\\`%%n) "),
+        "{prompt:?}"
+    );
+}
+
 #[test]
 fn test_context_marker_order_includes_aws_and_k8s() {
     let (_tempdir, toolboxenv_path, containerenv_path) = write_toolbox_metadata();
