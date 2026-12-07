@@ -302,6 +302,15 @@ fn test_preview_script_renders_every_section() {
             .and_then(|(_, rest)| rest.lines().next())
             .expect("unreachable remote preview");
         assert!(offline_prompt.contains(if theme.is_empty() { '󰌙' } else { '⚠' }));
+        let toolbox_bao_prompt = text
+            .split_once("Toolbx + OpenBao / Vault\n")
+            .and_then(|(_, rest)| rest.lines().next())
+            .expect("combined Toolbx and OpenBao preview");
+        assert!(toolbox_bao_prompt.contains(if theme.is_empty() {
+            "(󰦬 codex) (󰒙 vault.prod.example:8200)"
+        } else {
+            "(▣ codex) (bao vault.prod.example:8200)"
+        }));
         for rendered in [
             "develop [UU 1 M 2 A 1 D 3 R 1 ?? 4]",
             if theme.is_empty() {

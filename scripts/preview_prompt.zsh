@@ -230,6 +230,10 @@ show_examples() {
   show_example "Toolbx" \
     SLICK_TEST_TOOLBOXENV_PATH="$TOOLBOX_TMP/.toolboxenv" \
     SLICK_TEST_CONTAINERENV_PATH="$TOOLBOX_TMP/.containerenv"
+  show_example "Toolbx + OpenBao / Vault" \
+    SLICK_TEST_TOOLBOXENV_PATH="$TOOLBOX_TMP/.toolboxenv" \
+    SLICK_TEST_CONTAINERENV_PATH="$TOOLBOX_TMP/.containerenv" \
+    BAO_ADDR=https://vault.prod.example:8200
   show_example "DevPod" \
     DEVPOD=true \
     DEVPOD_WORKSPACE_ID="$SLICK_PREVIEW_DEVPOD_NAME"
@@ -261,7 +265,6 @@ show_examples() {
     AWS_PROFILE="$SLICK_PREVIEW_AWS_PROFILE" \
     KUBECONFIG="$kubeconfig" \
     VIRTUAL_ENV="/tmp/venvs/$SLICK_PREVIEW_PYTHON_ENV"
-  show_example "OpenBao target" BAO_ADDR=https://vault.prod.example:8200
   show_example "Ansible" \
     ANSIBLE_REMOTE_USER=preview
   show_example "Ansible (inventory)" \
