@@ -703,7 +703,7 @@ fn test_transient_prompt_keeps_context_markers_but_stays_compact() {
     assert!(output.status.success());
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("%F{#7EE6C3}(󰦬 codex) "));
+    assert!(stdout.contains("%F{#F4DBD6}(󰦬 codex) "));
     assert!(stdout.contains("%F{#FFD43B}(󰌠 project) "));
     assert!(!stdout.contains("[staged]"));
     assert!(!stdout.contains('\n'));

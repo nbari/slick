@@ -166,7 +166,7 @@ impl EnvDefaults {
             time_elapsed_symbol: var("SLICK_PROMPT_TIME_ELAPSED_SYMBOL", themed("\u{f520}", "")),
             transient: var("SLICK_PROMPT_TRANSIENT", "1"),
             transient_timestamp_color: themed("#7C8597", "8").to_string(),
-            toolbox_color: var("SLICK_PROMPT_TOOLBOX_COLOR", themed("#7EE6C3", "3")),
+            toolbox_color: var("SLICK_PROMPT_TOOLBOX_COLOR", themed("#F4DBD6", "3")),
             toolbox_symbol: var(
                 "SLICK_PROMPT_TOOLBOX_SYMBOL",
                 themed("\u{f09ac}", "\u{25a3}"),

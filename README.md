@@ -246,7 +246,7 @@ export SLICK_PROMPT_VICMD_COLOR='#EED49F'      # Vi command mode color
 export SLICK_PROMPT_ROOT_COLOR='#FF6B6B'       # Root user color
 export SLICK_PROMPT_SSH_COLOR='#7C8597'        # SSH session color
 export SLICK_PROMPT_TIME_ELAPSED_COLOR='#EED49F' # Command time color
-export SLICK_PROMPT_TOOLBOX_COLOR='#7EE6C3'    # Toolbx marker color
+export SLICK_PROMPT_TOOLBOX_COLOR='#F4DBD6'    # Toolbx marker color
 ```
 
 #### Git Colors
@@ -306,7 +306,7 @@ Default symbols that need a Nerd Font (v3 or newer):
 | OpenBao / Vault | `md-shield-outline` (U+F0499) | `#7EE6C3` |
 | Python | `md-language_python` (U+F0320) | `#FFD43B` |
 | Ansible | `md-ansible` (U+F109A) | `#FF5F5F` |
-| Toolbx | `md-toolbox` (U+F09AC) | `#7EE6C3` |
+| Toolbx | `md-toolbox` (U+F09AC) | `#F4DBD6` |
 | Git branch | `pl-branch` (U+E0A0) | `#A6DA95` |
 | Git auth failed | `oct-lock` (U+F456) | `#FF6B6B` |
 | Git remote unreachable | `md-lan-disconnect` (U+F0319) | `#EED49F` |
@@ -489,7 +489,7 @@ Slick detects when it is running inside Fedora Toolbx and shows the toolbox name
 Configure the Toolbx marker:
 ```bash
 export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'   # Default
-export SLICK_PROMPT_TOOLBOX_COLOR='#7EE6C3'    # Default
+export SLICK_PROMPT_TOOLBOX_COLOR='#F4DBD6'    # Default
 ```
 
 ## DevPod Detection

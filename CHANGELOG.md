@@ -6,6 +6,7 @@
 - `just preview offline` shows the Git remote unreachable marker using your current prompt settings.
 
 ### Changed
+- The default theme uses rosewater (`#F4DBD6`) for Toolbx and mint (`#7EE6C3`) for OpenBao.
 - Running `just` formats the code, runs Clippy and the full test suite, then lists the available recipes.
 - Identify a missing Kubernetes config in the prompt and include its parent directory for generic config filenames.
 - An unreachable Git remote now shows the LAN disconnect glyph (U+F0319) in the default theme. SSH connection refusals use this marker, and denied credentials show the lock.

@@ -222,8 +222,8 @@ export SLICK_PROMPT_TIME_ELAPSED_COLOR='#EED49F'
 #export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'
 
 # Toolbx marker color
-# Default: #7EE6C3 (mint)
-#export SLICK_PROMPT_TOOLBOX_COLOR='#7EE6C3'
+# Default: #F4DBD6 (rosewater)
+#export SLICK_PROMPT_TOOLBOX_COLOR='#F4DBD6'
 
 # ==========================================
 # GIT COLORS
