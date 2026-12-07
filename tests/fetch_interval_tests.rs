@@ -202,6 +202,23 @@ fn test_fetch_respects_configured_ssh_transport() {
 }
 
 #[test]
+fn test_concurrent_fetch_claim_is_skipped() {
+    let fixture = fixture();
+    run_precmd(&fixture, &[]);
+    let stamp = fs::File::create(only_stamp(&fixture)).unwrap();
+    stamp.lock().unwrap(); // Another shell is recording its claim.
+    run_precmd(&fixture, &[]);
+    assert_eq!(fetch_count(&fixture.log), 1);
+    drop(stamp);
+    run_precmd(&fixture, &[]);
+    assert_eq!(
+        fetch_count(&fixture.log),
+        2,
+        "empty stamp recovers after the owner exits"
+    );
+}
+
+#[test]
 fn test_second_prompt_within_the_interval_does_not_fetch() {
     let fixture = fixture();
 

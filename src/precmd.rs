@@ -7,7 +7,7 @@ use std::{
     env,
     ffi::OsStr,
     fs,
-    io::{self, Write},
+    io::{self, Read, Seek, Write},
     path::Path,
     process::{Command as StdCommand, Output, Stdio},
     thread::sleep,
@@ -37,12 +37,10 @@ const AUTH_FAILURE_PATTERNS: [&str; 6] = [
 /// The fetch runs after the prompt is already on screen, so this deadline does not
 /// delay the prompt; it only bounds how long the background process may linger.
 fn git_fetch_timeout(setting: &str) -> Duration {
-    setting
-        .parse::<u64>()
-        .map_or_else(
-            |_| Duration::from_secs(DEFAULT_GIT_FETCH_TIMEOUT_SECS),
-            Duration::from_secs,
-        )
+    setting.parse::<u64>().map_or_else(
+        |_| Duration::from_secs(DEFAULT_GIT_FETCH_TIMEOUT_SECS),
+        Duration::from_secs,
+    )
 }
 
 /// Decides whether to fetch now and, if so, records the start time first so
@@ -51,15 +49,33 @@ fn claim_fetch_slot(stamp_path: Option<&Path>, interval_secs: u64) -> bool {
     let Some(stamp_path) = stamp_path else {
         return true;
     };
-    let now = git::unix_timestamp();
-    let stamp = fs::read_to_string(stamp_path).ok();
-    if !git::fetch_is_due(stamp.as_deref(), now, interval_secs) {
-        return false;
-    }
     if let Some(parent) = stamp_path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    let _ = fs::write(stamp_path, now.to_string());
+    let Ok(mut file) = fs::File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(stamp_path)
+    else {
+        return true;
+    };
+    match file.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => return interval_secs == 0,
+        Err(fs::TryLockError::Error(_)) => return true,
+    }
+    let now = git::unix_timestamp();
+    let mut stamp = String::new();
+    if file.read_to_string(&mut stamp).is_ok()
+        && !git::fetch_is_due(Some(&stamp), now, interval_secs)
+    {
+        return false;
+    }
+    if file.rewind().is_ok() && file.set_len(0).is_ok() {
+        let _ = write!(file, "{now}");
+    }
     true
 }
 
