@@ -25,7 +25,12 @@ zsh -n ./slick.zsh || die "slick.zsh should parse"
 zsh -n ./slick.plugin.zsh || die "slick.plugin.zsh should parse"
 zsh -n ./load.zsh || die "load.zsh should parse"
 
-NOOP_OUTPUT=$(HOME=/tmp/slick-loader-noop zsh -dfi -c 'PATH=/usr/local/bin source ./slick.zsh; print -r -- ${+functions[slick_prompt_preexec]}:${SLICK_PATH-unset}' 2>/dev/null)
+empty_home=$(mktemp -d)
+{
+    NOOP_OUTPUT=$(env -u SLICK_PATH HOME="$empty_home" zsh -dfi -c 'PATH=$HOME source ./slick.zsh; print -r -- ${+functions[slick_prompt_preexec]}:${SLICK_PATH-unset}' 2>/dev/null)
+} always {
+    rmdir "$empty_home"
+}
 [[ "$NOOP_OUTPUT" == "0:unset" ]] || die "slick.zsh should no-op quietly when slick is unavailable"
 
 (
