@@ -199,9 +199,7 @@ function slick_prompt_refresh {
     fi
 
     # No more data - close fd and remove handler
-    # Clean up timestamp and elapsed now that all phases are complete
-    unset slick_prompt_timestamp
-    unset slick_prompt_elapsed
+    # The elapsed time belongs to the live prompt, including later keymap redraws.
     zle -F $1
     exec {1}<&-
 
@@ -276,6 +274,7 @@ function slick_prompt_precmd() {
     # Otherwise, leave it unset (no command was run, e.g., just pressed enter)
     if [[ -n "$slick_prompt_timestamp" ]]; then
         slick_prompt_elapsed=$(( EPOCHSECONDS - slick_prompt_timestamp ))
+        unset slick_prompt_timestamp
         # Ensure elapsed time is never negative (can happen with clock adjustments)
         [[ $slick_prompt_elapsed -lt 0 ]] && slick_prompt_elapsed=0
     else

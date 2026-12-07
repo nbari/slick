@@ -287,7 +287,7 @@ slick_prompt_refresh "$dup_fd"
 
 slick_prompt_refresh "$dup_fd"
 [[ -z ${slick_prompt_fd-} ]] || die "stream end should still close the fd after a skipped payload"
-[[ -z ${slick_prompt_elapsed-} ]] || die "stream end should clear the elapsed time"
+[[ ${slick_prompt_elapsed-} == 7 ]] || die "keymap redraws need the duration after EOF"
 fd_is_open "$dup_fd" && die "stream end should close the fd"
 
 # An identical payload must still re-render when another hook replaced psvar,
