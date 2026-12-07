@@ -46,8 +46,8 @@ fmt:
   cargo fmt
 
 # Preview prompt contexts with current SLICK_PROMPT_* settings
-preview:
-  zsh scripts/preview_prompt.zsh
+preview mode="once":
+  zsh scripts/preview_prompt.zsh {{quote(mode)}}
 
 # Continuously refresh the prompt preview
 preview-watch:

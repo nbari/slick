@@ -4,7 +4,7 @@ set -euo pipefail
 setopt extended_glob
 
 ROOT_DIR=${0:A:h:h}
-SLICK_BIN=${SLICK_PREVIEW_BIN:-$ROOT_DIR/target/debug/slick}
+SLICK_BIN=${SLICK_PREVIEW_BIN:-${CARGO_TARGET_DIR:-$ROOT_DIR/target}/debug/slick}
 SLICK_PREVIEW_BRANCH=${SLICK_PREVIEW_BRANCH:-develop}
 SLICK_PREVIEW_STATUS=${SLICK_PREVIEW_STATUS:-M 10}
 SLICK_PREVIEW_ELAPSED=${SLICK_PREVIEW_ELAPSED:-0}
@@ -101,7 +101,9 @@ trap cleanup EXIT
 
 usage() {
   cat <<'USAGE'
-Usage: zsh scripts/preview_prompt.zsh [--watch]
+Usage: zsh scripts/preview_prompt.zsh [offline | --watch]
+
+Use offline to preview the Git remote unreachable marker on its own.
 
 Renders prompt previews for the common context markers using the current
 SLICK_PROMPT_* environment variables plus simulated Toolbx, DevPod, AWS, k8s,
@@ -133,11 +135,11 @@ USAGE
 }
 
 ensure_binary() {
-  if [[ -x $SLICK_BIN ]]; then
+  if [[ -n ${SLICK_PREVIEW_BIN:-} ]]; then
     return
   fi
 
-  cargo build --quiet --manifest-path "$ROOT_DIR/Cargo.toml"
+  cargo build --quiet --bin slick --target-dir "${CARGO_TARGET_DIR:-$ROOT_DIR/target}" --manifest-path "$ROOT_DIR/Cargo.toml"
 }
 
 setup_toolbox_fixture() {
@@ -209,6 +211,11 @@ show_example() {
   print
 }
 
+show_offline() {
+  local PREVIEW_DATA=$(prompt_data false true)
+  show_example "Git remote unreachable (SSH connection refused)"
+}
+
 show_examples() {
   local kubeconfig
   kubeconfig=$(preview_kubeconfig)
@@ -217,6 +224,7 @@ show_examples() {
   print
 
   show_example "Base"
+  show_offline
   show_example "Toolbx" \
     SLICK_TEST_TOOLBOXENV_PATH="$TOOLBOX_TMP/.toolboxenv" \
     SLICK_TEST_CONTAINERENV_PATH="$TOOLBOX_TMP/.containerenv"
@@ -275,8 +283,6 @@ show_examples() {
   show_example "Git remote (behind and ahead)"
   PREVIEW_DATA=$(prompt_data true false "$BEHIND" "$AHEAD")
   show_example "Git remote (authentication failed)"
-  PREVIEW_DATA=$(prompt_data false true)
-  show_example "Git remote (unreachable)"
 
   PREVIEW_BRANCH=main
   PREVIEW_DATA=$(prompt_data false false)
@@ -405,7 +411,7 @@ main() {
   local mode=${1:-once}
 
   case "$mode" in
-    once)
+    once|offline)
       ;;
     --watch)
       ;;
@@ -421,6 +427,10 @@ main() {
 
   cd "$ROOT_DIR"
   ensure_binary
+  if [[ "$mode" == offline ]]; then
+    show_offline
+    return
+  fi
   setup_toolbox_fixture
   init_data
 

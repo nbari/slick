@@ -2,6 +2,7 @@
 
 ### Added
 - The Ansible marker appears in directories containing an `ansible.cfg` file even when no Ansible environment variables are set.
+- `just preview offline` shows the Git remote unreachable marker using your current prompt settings.
 
 ### Changed
 - An unreachable Git remote now shows the LAN disconnect glyph (U+F0319) in the default theme. SSH connection refusals use this marker, and denied credentials show the lock.

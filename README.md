@@ -420,6 +420,7 @@ Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, 
 
 ```bash
 just preview
+just preview offline   # Show the Git remote unreachable marker on its own
 just preview-watch
 ```
 

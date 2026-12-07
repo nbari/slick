@@ -297,6 +297,11 @@ fn test_preview_script_renders_every_section() {
         }
         // The rendered prompts themselves, not only their headings.
         let text = strip_ansi(&stdout);
+        let offline_prompt = text
+            .split_once("Git remote unreachable (SSH connection refused)\n")
+            .and_then(|(_, rest)| rest.lines().next())
+            .expect("unreachable remote preview");
+        assert!(offline_prompt.contains(if theme.is_empty() { '󰌙' } else { '⚠' }));
         for rendered in [
             "develop [UU 1 M 2 A 1 D 3 R 1 ?? 4]",
             if theme.is_empty() {
@@ -321,6 +326,25 @@ fn test_preview_script_renders_every_section() {
             "the symbol list is shown for the default theme only"
         );
     }
+}
+
+#[test]
+fn test_offline_preview_uses_the_configured_marker() {
+    let output = common::slick_command_env(std::process::Command::new("zsh"))
+        .args([
+            "-df",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/preview_prompt.zsh"),
+            "offline",
+        ])
+        .env("SLICK_PREVIEW_BIN", env!("CARGO_BIN_EXE_slick"))
+        .env("SLICK_PROMPT_GIT_OFFLINE_SYMBOL", "DISCONNECTED")
+        .output()
+        .expect("run the offline preview");
+    assert!(output.status.success());
+    let text = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    assert!(text.contains("Git remote unreachable (SSH connection refused)\n"));
+    assert!(text.contains("develop ~10 | DISCONNECTED"));
+    assert!(!text.contains("Prompt Preview"));
 }
 
 #[test]
