@@ -14,6 +14,23 @@ fn prompt_data(branch: &str, status: &str) -> String {
     )
 }
 
+#[test]
+fn test_short_path_preserves_non_utf8_directory() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+    let home = tempdir().expect("home");
+    let dir = home.path().join(OsStr::from_bytes(b"bad\xff"));
+    fs::create_dir(&dir).expect("create directory");
+    let output = common::slick_command()
+        .arg("prompt")
+        .current_dir(dir)
+        .env("HOME", home.path())
+        .env("SLICK_PROMPT_SHORT_PATH", "1")
+        .output()
+        .expect("run slick");
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("~/bad�"));
+}
+
 fn prompt_data_with_branch(branch: &str) -> String {
     prompt_data(branch, "")
 }

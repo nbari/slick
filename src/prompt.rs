@@ -9,6 +9,7 @@ use clap::ArgMatches;
 use serde::{Deserialize, Serialize};
 use std::{
     env,
+    ffi::OsStr,
     fmt::Write as _,
     fs,
     path::{Component, Path, PathBuf},
@@ -139,23 +140,19 @@ fn escape_prompt_literal(segment: &str, encoding: PromptLiteralEncoding) -> Stri
     escaped
 }
 
-fn compact_path_segments<'a>(
-    segments: impl Iterator<Item = &'a str>,
+fn compact_path_segments<S: AsRef<OsStr>>(
+    segments: impl Iterator<Item = S>,
     encoding: PromptLiteralEncoding,
 ) -> String {
-    let parts: Vec<&str> = segments.collect();
-    if parts.is_empty() {
-        return String::new();
-    }
-
+    let mut parts = segments.peekable();
     let mut compacted = String::new();
-    for (index, part) in parts.iter().enumerate() {
-        if index > 0 {
+    while let Some(part) = parts.next() {
+        if !compacted.is_empty() {
             compacted.push('/');
         }
-
-        if index + 1 == parts.len() {
-            compacted.push_str(&escape_prompt_literal(part, encoding));
+        let part = part.as_ref().to_string_lossy();
+        if parts.peek().is_none() {
+            compacted.push_str(&escape_prompt_literal(&part, encoding));
         } else if let Some(ch) = part.chars().next() {
             compacted.push_str(&escape_prompt_literal(&ch.to_string(), encoding));
         }
@@ -168,13 +165,7 @@ fn compact_path(path: &Path, home: Option<&Path>, encoding: PromptLiteralEncodin
     if let Some(home) = home
         && let Ok(relative) = path.strip_prefix(home)
     {
-        let rendered = compact_path_segments(
-            relative
-                .iter()
-                .filter_map(|segment| segment.to_str())
-                .filter(|segment| !segment.is_empty()),
-            encoding,
-        );
+        let rendered = compact_path_segments(relative.iter(), encoding);
 
         return if rendered.is_empty() {
             "~".to_string()
@@ -189,13 +180,9 @@ fn compact_path(path: &Path, home: Option<&Path>, encoding: PromptLiteralEncodin
     for component in path.components() {
         match component {
             Component::RootDir => prefix.push('/'),
-            Component::Normal(segment) => {
-                if let Some(segment) = segment.to_str() {
-                    segments.push(segment);
-                }
+            Component::Normal(_) | Component::CurDir | Component::ParentDir => {
+                segments.push(component.as_os_str());
             }
-            Component::CurDir => segments.push("."),
-            Component::ParentDir => segments.push(".."),
             Component::Prefix(prefix_component) => {
                 prefix.push_str(&prefix_component.as_os_str().to_string_lossy());
             }
@@ -1030,6 +1017,16 @@ mod tests {
         assert_eq!(
             compact_path(path, Some(home), PromptLiteralEncoding::Backslash),
             "/v/h/n/p/r/slick"
+        );
+    }
+
+    #[test]
+    fn test_compact_path_outside_home_preserves_non_utf8_directory() {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+        let path = Path::new(OsStr::from_bytes(b"/data/bad\xff"));
+        assert_eq!(
+            compact_path(path, None, PromptLiteralEncoding::Backslash),
+            "/d/bad�"
         );
     }
 
