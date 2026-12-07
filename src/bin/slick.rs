@@ -41,6 +41,8 @@ The default values are:
     SLICK_PROMPT_GIT_STATUS_STYLE=signs (signs: ~1 +2 -3 ?4 staged | ⇣2, no brackets; letters: [M 1 A 2 D 3 ?? 4] ⇣2 [staged])
     SLICK_PROMPT_SEPARATOR_COLOR=#4A5263 (the | between the local git details, the remote ones and the elapsed time in the signs style)
     SLICK_PROMPT_GIT_STATUS_COLORS=conflict=#FF6B6B,modified=#EED49F,added=#A6DA95,deleted=#FF6B6B,renamed=#7DBFE8,untracked=#7C8597
+    SLICK_PROMPT_BAO_COLOR=#7EE6C3
+    SLICK_PROMPT_BAO_SYMBOL= (empty uses the text form: (bao host:port))
     SLICK_PROMPT_ANSIBLE_COLOR=#FF5F5F
     SLICK_PROMPT_ANSIBLE_SYMBOL=󱂚 (set to "" for the text form: (ansible))
     SLICK_PROMPT_K8S_COLOR=#5B8DEF

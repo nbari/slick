@@ -414,6 +414,39 @@ fn get_aws_label() -> Option<String> {
     )
 }
 
+/// Extract only a network host and explicit port. Never use the raw address as a label.
+fn bao_target(address: &str) -> Option<String> {
+    let uri = address.parse::<http::Uri>().ok()?;
+    if !matches!(uri.scheme_str(), Some("http" | "https")) {
+        return None;
+    }
+    let authority = uri.authority()?;
+    let host = authority.host();
+    let target = authority.as_str().rsplit('@').next()?;
+    if host.is_empty() {
+        return None;
+    }
+    match target.strip_prefix(host)? {
+        "" => Some(host.to_owned()),
+        suffix => {
+            let port = suffix.strip_prefix(':')?.parse::<u16>().ok()?;
+            Some(format!("{host}:{port}"))
+        }
+    }
+}
+
+fn get_bao_label() -> Option<String> {
+    let address = std::env::var_os("BAO_ADDR")
+        .filter(|value| !value.is_empty())
+        .or_else(|| std::env::var_os("VAULT_ADDR").filter(|value| !value.is_empty()))?;
+    Some(
+        address
+            .to_str()
+            .and_then(bao_target)
+            .map_or_else(|| "bao".to_string(), |target| format!("bao {target}")),
+    )
+}
+
 /// A kubeconfig larger than this is not searched for its context.
 const KUBECONFIG_MAX_BYTES: u64 = 1024 * 1024;
 /// At most this many `KUBECONFIG` entries are opened for one prompt.
@@ -948,6 +981,18 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         });
     }
 
+    if let Some(label) = get_bao_label() {
+        markers.push(ContextMarker {
+            color: get_env("SLICK_PROMPT_BAO_COLOR").to_string(),
+            text: format_symbol_marker(
+                readable_symbol(get_env("SLICK_PROMPT_BAO_SYMBOL"), ""),
+                "bao",
+                &label,
+                short,
+            ),
+        });
+    }
+
     if let Some(k8s_label) = get_k8s_label() {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_K8S_COLOR").to_string(),
@@ -1108,6 +1153,26 @@ mod tests {
         );
         assert_eq!(format_symbol_marker("", "aws", "aws", false), "(aws)");
         assert_eq!(format_symbol_marker("", "k8s", "k8s dev", true), "(k8s)");
+    }
+
+    #[test]
+    fn test_bao_target() {
+        assert_eq!(
+            super::bao_target("https://user:pw@[::1]:443/private?q=secret").as_deref(),
+            Some("[::1]:443")
+        );
+        assert_eq!(
+            super::bao_target("http://vault.dev.example").as_deref(),
+            Some("vault.dev.example")
+        );
+        for invalid in [
+            "secret",
+            "file:///tmp/secret",
+            "https://",
+            "https://host:invalid",
+        ] {
+            assert_eq!(super::bao_target(invalid), None);
+        }
     }
 
     #[test]

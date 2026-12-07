@@ -35,7 +35,9 @@ pub fn create_commit(repo: &Repository, message: &str) {
 
 /// Variables slick reads besides `SLICK_PROMPT_*`: left set in the developer's
 /// shell they would change the rendered prompt.
-const AMBIENT_VARS: [&str; 11] = [
+const AMBIENT_VARS: [&str; 13] = [
+    "BAO_ADDR",
+    "VAULT_ADDR",
     "KUBECONFIG",
     "VIRTUAL_ENV",
     "VIRTUAL_ENV_PROMPT",

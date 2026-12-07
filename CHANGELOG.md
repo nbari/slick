@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- Show the configured OpenBao host and port from `BAO_ADDR` or `VAULT_ADDR`.
 - The Ansible marker appears in directories containing an `ansible.cfg` file even when no Ansible environment variables are set.
 - `just preview offline` shows the Git remote unreachable marker using your current prompt settings.
 

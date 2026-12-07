@@ -15,6 +15,31 @@ fn prompt_data(branch: &str, status: &str) -> String {
 }
 
 #[test]
+fn test_openbao_target_precedence_and_redaction() {
+    let render = |bao: &str, vault: &str, plain: &str| {
+        let output = common::slick_command()
+            .arg("prompt")
+            .env("BAO_ADDR", bao)
+            .env("VAULT_ADDR", vault)
+            .env("SLICK_PROMPT_PLAIN", plain)
+            .output()
+            .expect("render OpenBao target");
+        assert!(output.status.success());
+        assert_eq!(output.stderr.as_slice(), b"");
+        String::from_utf8(output.stdout).expect("UTF-8 prompt")
+    };
+    let prod = "https://secret-user:secret-pass@vault.prod.example:8200/secret-path?q=secret-query#secret-fragment";
+    let dev = "https://vault.dev.example";
+    for plain in ["0", "1"] {
+        let prompt = render(prod, dev, plain);
+        assert!(prompt.contains("(bao vault.prod.example:8200)"));
+        assert!(!prompt.contains("secret") && !prompt.contains("vault.dev"));
+        assert!(render("", dev, plain).contains("(bao vault.dev.example)"));
+        assert!(!render("", "", plain).contains("(bao"));
+    }
+}
+
+#[test]
 fn test_short_path_preserves_non_utf8_directory() {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
     let home = tempdir().expect("home");

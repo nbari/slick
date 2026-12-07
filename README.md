@@ -528,6 +528,15 @@ export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'        # Default; "" gives the text
 export SLICK_PROMPT_AWS_COLOR='#FF9900'   # Default
 ```
 
+## OpenBao Target
+
+A nonempty `BAO_ADDR` or, as a fallback, `VAULT_ADDR` displays the configured HTTP(S) endpoint as `(bao vault.prod.example:8200)`. Slick keeps the full hostname and explicit port, omits credentials and other URL components, and never contacts the server. An unsupported address shows only `(bao)`. Short context also shows only the label or configured symbol.
+
+```zsh
+export SLICK_PROMPT_BAO_COLOR='#7EE6C3'
+export SLICK_PROMPT_BAO_SYMBOL=""    # Text label by default
+```
+
 ## Kubernetes Detection
 
 Slick shows a Kubernetes marker when `KUBECONFIG` is set. Nothing is shown when it is unset, even if `~/.kube/config` exists.

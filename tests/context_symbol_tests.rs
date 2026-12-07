@@ -183,6 +183,7 @@ fn test_every_context_marker_documents_a_color_and_symbol_pair() {
 
     for item in [
         "AGENT",
+        "BAO",
         "ANSIBLE",
         "AWS",
         "DEVPOD",

@@ -62,6 +62,7 @@ strip = true
 clap = "4"
 compound_duration = "2"
 git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
+http = "1"
 libc = "0.2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
