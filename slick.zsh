@@ -204,7 +204,7 @@ function slick_prompt_refresh {
     exec {1}<&-
 
     # Reset global fd if it matches
-    if [[ "$1" == "$slick_prompt_fd" ]]; then
+    if [[ "$1" == "${slick_prompt_fd-}" ]]; then
         unset slick_prompt_fd
     fi
 }
@@ -263,7 +263,7 @@ function slick_prompt_precmd() {
     slick_prompt_data=""
 
     # Clean up any lingering fd from previous prompt
-    if [[ -n "$slick_prompt_fd" ]]; then
+    if [[ -n "${slick_prompt_fd-}" ]]; then
         zle -F $slick_prompt_fd
         exec {slick_prompt_fd}<&-
         unset slick_prompt_fd
@@ -272,7 +272,7 @@ function slick_prompt_precmd() {
     # Calculate elapsed time ONCE here (avoids flickering across multiple render phases)
     # If timestamp is set (command was run), calculate elapsed seconds
     # Otherwise, leave it unset (no command was run, e.g., just pressed enter)
-    if [[ -n "$slick_prompt_timestamp" ]]; then
+    if [[ -n "${slick_prompt_timestamp-}" ]]; then
         slick_prompt_elapsed=$(( EPOCHSECONDS - slick_prompt_timestamp ))
         unset slick_prompt_timestamp
         # Ensure elapsed time is never negative (can happen with clock adjustments)
@@ -287,7 +287,7 @@ function slick_prompt_precmd() {
 
 function slick_prompt_preexec() {
     # Kill any running async prompt immediately so it doesn't mess up command output
-    if [[ -n "$slick_prompt_fd" ]]; then
+    if [[ -n "${slick_prompt_fd-}" ]]; then
         zle -F $slick_prompt_fd
         exec {slick_prompt_fd}<&-
         unset slick_prompt_fd

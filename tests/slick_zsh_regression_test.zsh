@@ -347,6 +347,16 @@ slick_prompt_refresh "$dup_fd"
     exit 0
 ) || exit 1
 
+NOUNSET_OUTPUT=$(
+    setopt nounset
+    unset slick_prompt_fd slick_prompt_timestamp
+    slick_prompt_precmd
+    slick_prompt_preexec
+    slick_prompt_preexec
+    [[ -n "$slick_prompt_timestamp" ]] && print ready
+)
+[[ "$NOUNSET_OUTPUT" == ready ]] || die "prompt hooks should tolerate unset state with NO_UNSET"
+
 # Regression guard for the macOS flicker/output-clearing bug:
 # preexec must tear down the async prompt FD before command output starts.
 exec {test_fd}< <(sleep 5)
