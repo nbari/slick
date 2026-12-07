@@ -28,6 +28,14 @@ zsh -n ./load.zsh || die "load.zsh should parse"
 NOOP_OUTPUT=$(HOME=/tmp/slick-loader-noop zsh -dfi -c 'PATH=/usr/local/bin source ./slick.zsh; print -r -- ${+functions[slick_prompt_preexec]}:${SLICK_PATH-unset}' 2>/dev/null)
 [[ "$NOOP_OUTPUT" == "0:unset" ]] || die "slick.zsh should no-op quietly when slick is unavailable"
 
+(
+    cd "${SLICK_BINARY:h}"
+    SLICK_PATH=./slick
+    source "$ROOT_DIR/slick.zsh"
+    cd /
+    "$SLICK_PATH" -V >/dev/null
+) || die "explicit relative binary path should survive cd"
+
 zle() {
     return 0
 }

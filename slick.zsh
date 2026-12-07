@@ -16,6 +16,8 @@ else
     return 0 2>/dev/null || exit 0
 fi
 
+SLICK_PATH=${SLICK_PATH:a}
+
 function slick_prompt_install_widget {
     local widget=$1
     local function_name=$2
