@@ -128,7 +128,7 @@ export SLICK_PROMPT_ROOT_SYMBOL="#"
 #export SLICK_PROMPT_K8S_FULL_CONTEXT=0
 
 # OpenBao target marker (BAO_ADDR, falling back to VAULT_ADDR)
-#export SLICK_PROMPT_BAO_SYMBOL=""  # Text form: (bao host:port)
+#export SLICK_PROMPT_BAO_SYMBOL="󰒙"  # Set to "" for (bao host:port)
 #export SLICK_PROMPT_BAO_COLOR='#7EE6C3'
 
 # Ansible marker symbol (nonempty ANSIBLE_* variable or a local ./ansible.cfg file)

@@ -30,12 +30,31 @@ fn test_openbao_target_precedence_and_redaction() {
     };
     let prod = "https://secret-user:secret-pass@vault.prod.example:8200/secret-path?q=secret-query#secret-fragment";
     let dev = "https://vault.dev.example";
-    for plain in ["0", "1"] {
+    for (plain, marker) in [("0", "󰒙"), ("1", "bao")] {
         let prompt = render(prod, dev, plain);
-        assert!(prompt.contains("(bao vault.prod.example:8200)"));
+        assert!(prompt.contains(&format!("({marker} vault.prod.example:8200)")));
         assert!(!prompt.contains("secret") && !prompt.contains("vault.dev"));
-        assert!(render("", dev, plain).contains("(bao vault.dev.example)"));
-        assert!(!render("", "", plain).contains("(bao"));
+        assert!(render("", dev, plain).contains(&format!("({marker} vault.dev.example)")));
+        assert!(!render("", "", plain).contains(&format!("({marker}")));
+    }
+}
+
+#[test]
+fn test_openbao_shield_in_short_context_and_text_fallbacks() {
+    for (setting, value, expected) in [
+        ("SLICK_PROMPT_SHORT_CONTEXT", "1", "%F{#7EE6C3}(󰒙)"),
+        ("SLICK_PROMPT_THEME", "classic", "%F{7}(bao vault.dev)"),
+        ("SLICK_PROMPT_BAO_SYMBOL", "", "%F{#7EE6C3}(bao vault.dev)"),
+    ] {
+        let output = common::slick_command()
+            .arg("prompt")
+            .env("VAULT_ADDR", "https://vault.dev")
+            .env("SLICK_PROMPT_PLAIN", "0")
+            .env(setting, value)
+            .output()
+            .expect("render OpenBao marker");
+        assert!(output.status.success());
+        assert!(String::from_utf8_lossy(&output.stdout).contains(expected));
     }
 }
 

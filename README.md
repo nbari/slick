@@ -303,6 +303,7 @@ Default symbols that need a Nerd Font (v3 or newer):
 | DevPod | `oct-package` (U+F487) | `#B4A7FF` |
 | Kubernetes | `md-kubernetes` (U+F10FE) | `#5B8DEF` |
 | AWS | `md-aws` (U+F0E0F) | `#FF9900` |
+| OpenBao / Vault | `md-shield-outline` (U+F0499) | `#7EE6C3` |
 | Python | `md-language_python` (U+F0320) | `#FFD43B` |
 | Ansible | `md-ansible` (U+F109A) | `#FF5F5F` |
 | Toolbx | `md-toolbox` (U+F09AC) | `#7EE6C3` |
@@ -530,11 +531,11 @@ export SLICK_PROMPT_AWS_COLOR='#FF9900'   # Default
 
 ## OpenBao Target
 
-A nonempty `BAO_ADDR` or, as a fallback, `VAULT_ADDR` displays the configured HTTP(S) endpoint as `(bao vault.prod.example:8200)`. Slick keeps the full hostname and explicit port, omits credentials and other URL components, and never contacts the server. An unsupported address shows only `(bao)`. Short context also shows only the label or configured symbol.
+A nonempty `BAO_ADDR` or, as a fallback, `VAULT_ADDR` displays the configured HTTP(S) endpoint as `(󰒙 vault.prod.example:8200)`. Slick keeps the full hostname and explicit port, omits credentials and other URL components, and never contacts the server. Short context or an unsupported address shows just `(󰒙)`. Plain mode and the classic theme use the text label `bao` by default.
 
 ```zsh
 export SLICK_PROMPT_BAO_COLOR='#7EE6C3'
-export SLICK_PROMPT_BAO_SYMBOL=""    # Text label by default
+export SLICK_PROMPT_BAO_SYMBOL="󰒙"    # Outline shield (U+F0499). Set to "" for the text label.
 ```
 
 ## Kubernetes Detection

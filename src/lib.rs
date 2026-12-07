@@ -93,7 +93,7 @@ impl EnvDefaults {
             agent_symbols: env::var("SLICK_PROMPT_AGENT_SYMBOLS").unwrap_or_default(),
             plain: var("SLICK_PROMPT_PLAIN", "auto"),
             bao_color: var("SLICK_PROMPT_BAO_COLOR", themed("#7EE6C3", "7")),
-            bao_symbol: var("SLICK_PROMPT_BAO_SYMBOL", ""),
+            bao_symbol: var("SLICK_PROMPT_BAO_SYMBOL", themed("\u{f0499}", "")),
             aws_color: var("SLICK_PROMPT_AWS_COLOR", themed("#FF9900", "7")),
             aws_symbol: var("SLICK_PROMPT_AWS_SYMBOL", themed("\u{f0e0f}", "\u{2601}")),
             cmd_max_exec_time: var("SLICK_PROMPT_CMD_MAX_EXEC_TIME", "5"),
