@@ -103,13 +103,23 @@ impl Drop for ProcessGroupGuard {
 
 fn git_fetch_command(program: &OsStr, repo_path: &Path) -> Command {
     let mut command = StdCommand::new(program);
+    let configured_ssh = env::var_os("GIT_SSH_COMMAND").is_some()
+        || env::var_os("GIT_SSH").is_some()
+        || Repository::open(repo_path)
+            .and_then(|repo| repo.config())
+            .and_then(|config| config.get_entry("core.sshCommand").map(|_| ()))
+            .is_ok();
+    if !configured_ssh {
+        command.env(
+            "GIT_SSH_COMMAND",
+            "ssh -o BatchMode=yes -o ControlMaster=no",
+        );
+    }
     command
         .current_dir(repo_path)
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env(
-            "GIT_SSH_COMMAND",
-            "ssh -o BatchMode=yes -o ControlMaster=no",
-        )
+        .env("SSH_ASKPASS_REQUIRE", "force")
+        .env("SSH_ASKPASS", "false")
         .env("GIT_ASKPASS", "true")
         .arg("-c")
         .arg("gc.auto=0")

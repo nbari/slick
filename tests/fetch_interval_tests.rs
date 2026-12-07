@@ -166,6 +166,42 @@ fn only_stamp(fixture: &Fixture) -> PathBuf {
 }
 
 #[test]
+fn test_fetch_respects_configured_ssh_transport() {
+    let fixture = fixture();
+    let repo = git2::Repository::open(&fixture.work).unwrap();
+    repo.remote("origin", "ssh://127.0.0.1:1/repo").unwrap();
+    let transport = fixture.bin.join("ssh-transport");
+    fs::write(
+        &transport,
+        "#!/bin/sh\nprintf '%s' \"$TRANSPORT_SOURCE\" > \"$TRANSPORT_LOG\"\nexit 1\n",
+    )
+    .unwrap();
+    fs::set_permissions(&transport, fs::Permissions::from_mode(0o755)).unwrap();
+    repo.config()
+        .unwrap()
+        .set_str("core.sshCommand", transport.to_str().unwrap())
+        .unwrap();
+    for source in ["config", "environment"] {
+        let mut command = common::slick_command();
+        command
+            .arg("precmd")
+            .current_dir(&fixture.work)
+            .env_remove("GIT_SSH_COMMAND")
+            .env_remove("GIT_SSH")
+            .env("SLICK_PROMPT_GIT_FETCH_INTERVAL", "0")
+            .env("SLICK_TEST_AUTH_CACHE_DIR", &fixture.cache)
+            .env("TRANSPORT_SOURCE", source)
+            .env("TRANSPORT_LOG", &fixture.log);
+        if source == "environment" {
+            repo.config().unwrap().remove("core.sshCommand").unwrap();
+            command.env("GIT_SSH_COMMAND", &transport);
+        }
+        assert!(command.output().unwrap().status.success());
+        assert_eq!(fs::read_to_string(&fixture.log).unwrap_or_default(), source);
+    }
+}
+
+#[test]
 fn test_second_prompt_within_the_interval_does_not_fetch() {
     let fixture = fixture();
 
