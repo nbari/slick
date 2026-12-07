@@ -165,9 +165,19 @@ BRANCH=$(echo "$OUT" | jq -r '.branch // empty' 2>/dev/null)
 # TEST 9: Prompt Display Integration
 test_case "Prompt Display Integration"
 create_test_repo "$TEST_DIR/test9"
-DATA=$(SLICK_PROMPT_GIT_FETCH=0 "$SLICK" precmd 2>&1)
-PROMPT=$("$SLICK" prompt -k main -r 0 -d "$DATA" 2>&1)
-[ "$PROMPT" != "" ] && pass "Prompt display works" || fail "Display failed"
+render_current_repo() {
+    local data
+    data=$("$SLICK" precmd) || return 1
+    # ZLE renders one JSON record per callback. Check the final update.
+    "$SLICK" prompt -k main -r 0 -d "${data##*$'\n'}"
+}
+
+git checkout -qb slick-render-test
+if PROMPT=$(SLICK_PROMPT_GIT_FETCH=0 render_current_repo) && [[ "$PROMPT" == *slick-render-test* ]]; then
+    pass "Prompt displays the current branch"
+else
+    fail "Rendered prompt is missing the current branch"
+fi
 
 # TEST 10: Performance (Fetch Disabled)
 test_case "Performance (Fetch Disabled)"
@@ -298,11 +308,8 @@ test_case "Custom Environment Variables"
 create_test_repo "$TEST_DIR/test18"
 # Source test config
 source "$SCRIPT_DIR/envrc.test"
-# Get prompt output
-DATA=$("$SLICK" precmd 2>&1)
-PROMPT=$("$SLICK" prompt -k main -r 0 -d "$DATA" 2>&1)
-# Verify prompt was generated
-if [ "$PROMPT" != "" ]; then
+git checkout -qb slick-custom-test
+if PROMPT=$(render_current_repo) && [[ "$PROMPT" == *'%F{green}slick-custom-test'* ]]; then
     pass "Custom env vars applied"
 else
     fail "Failed to generate prompt"
