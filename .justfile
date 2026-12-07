@@ -13,6 +13,7 @@ _release-bump-metadata version:
 test: clippy fmt-check build
     cargo test
     ./test.sh
+    bash tests/bump_regression.sh
 
 # Verify formatting without modifying source files
 fmt-check:
