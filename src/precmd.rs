@@ -23,10 +23,11 @@ use tokio::{
 const DEFAULT_GIT_FETCH_TIMEOUT_SECS: u64 = 5;
 
 /// Patterns in `git fetch` stderr that mean "the remote rejected our credentials".
-const AUTH_FAILURE_PATTERNS: [&str; 5] = [
+const AUTH_FAILURE_PATTERNS: [&str; 6] = [
     "permission denied",
     "authentication failed",
-    "could not read",
+    "could not read username",
+    "could not read password",
     "repository not found",
     "access denied",
 ];
@@ -582,7 +583,10 @@ mod tests {
             FetchStatus::Unreachable
         );
         assert_eq!(
-            classify_fetch_output(&make(128, "Connection refused")),
+            classify_fetch_output(&make(
+                128,
+                "ssh: connect to host example port 22: Connection refused\nfatal: Could not read from remote repository."
+            )),
             FetchStatus::Unreachable
         );
         // Any unrecognised failure still tells the user something went wrong.
