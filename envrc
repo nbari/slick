@@ -96,9 +96,9 @@ export SLICK_PROMPT_ROOT_SYMBOL="#"
 #export SLICK_PROMPT_GIT_AUTH_SYMBOL=$'\uf456'
 
 # Git remote unreachable symbol (network/DNS error, host down, fetch failed)
-# Default: 󰀦 (Nerd Font glyph U+F0026)
+# Default: 󰌙 (Nerd Font glyph U+F0319)
 # Shown instead of the lock when the remote could not be contacted at all.
-#export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0026'
+#export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0319'
 
 # Toolbx marker symbol
 # Default: 󰦬 (Nerd Font glyph U+F09AC)

@@ -335,7 +335,7 @@ fn test_git_details_are_grouped_with_separators() {
     let modern = render_prompt(&args, &[]);
     assert!(
         modern.contains(
-            "develop %F{#EED49F}~1 %F{#7C8597}?2 %F{#EED49F}rebase %F{#CDD6F4}staged %F{#F5A97F}\u{f51e}2 %F{#4A5263}| %F{#8BD5CA}\u{f175}2 \u{f176}1 %F{#EED49F}\u{f0026} %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n"
+            "develop %F{#EED49F}~1 %F{#7C8597}?2 %F{#EED49F}rebase %F{#CDD6F4}staged %F{#F5A97F}\u{f51e}2 %F{#4A5263}| %F{#8BD5CA}\u{f175}2 \u{f176}1 %F{#EED49F}\u{f0319} %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n"
         ),
         "{modern:?}"
     );
@@ -401,7 +401,7 @@ fn test_git_details_are_grouped_with_separators() {
     let letters = render_prompt(&args, &[("SLICK_PROMPT_GIT_STATUS_STYLE", "letters")]);
     assert!(
         letters.contains(
-            "develop %F{#C6A0F6}[M 1 ?? 2] %F{#8BD5CA}\u{f175}2 \u{f176}1 %F{#EED49F}rebase %F{#CDD6F4}[staged] %F{#F5A97F}\u{f51e}2 %F{#EED49F}\u{f0026} %F{#EED49F}\u{f520} 1m15s\n"
+            "develop %F{#C6A0F6}[M 1 ?? 2] %F{#8BD5CA}\u{f175}2 \u{f176}1 %F{#EED49F}rebase %F{#CDD6F4}[staged] %F{#F5A97F}\u{f51e}2 %F{#EED49F}\u{f0319} %F{#EED49F}\u{f520} 1m15s\n"
         ),
         "{letters:?}"
     );

@@ -126,7 +126,7 @@ impl EnvDefaults {
             git_offline_color: var("SLICK_PROMPT_GIT_OFFLINE_COLOR", themed("#EED49F", "3")),
             git_offline_symbol: var(
                 "SLICK_PROMPT_GIT_OFFLINE_SYMBOL",
-                themed("\u{f0026}", "\u{26a0}"),
+                themed("\u{f0319}", "\u{26a0}"),
             ),
             git_remote_color: var("SLICK_PROMPT_GIT_REMOTE_COLOR", themed("#8BD5CA", "6")),
             git_remote_ahead: var(

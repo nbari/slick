@@ -216,7 +216,7 @@ export SLICK_PROMPT_ROOT_SYMBOL="#"            # Root user symbol
 export SLICK_PROMPT_GIT_REMOTE_AHEAD=$'\uf176'     # Git ahead symbol
 export SLICK_PROMPT_GIT_REMOTE_BEHIND=$'\uf175'    # Git behind symbol
 export SLICK_PROMPT_GIT_AUTH_SYMBOL=$'\uf456'      # Git auth failed symbol
-export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0026'  # Git remote unreachable symbol
+export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0319'  # Git remote unreachable symbol
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'  # Default; set to "" to disable
 export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'  # Toolbx marker symbol
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'          # DevPod marker symbol
@@ -308,7 +308,7 @@ Default symbols that need a Nerd Font (v3 or newer):
 | Toolbx | `md-toolbox` (U+F09AC) | `#7EE6C3` |
 | Git branch | `pl-branch` (U+E0A0) | `#A6DA95` |
 | Git auth failed | `oct-lock` (U+F456) | `#FF6B6B` |
-| Git remote unreachable | `md-alert` (U+F0026) | `#EED49F` |
+| Git remote unreachable | `md-lan-disconnect` (U+F0319) | `#EED49F` |
 | Git ahead / behind | `fa-long_arrow_up` (U+F176) / `fa-long_arrow_down` (U+F175) | `#8BD5CA` |
 | Elapsed time | `oct-stopwatch` (U+F520) | `#EED49F` |
 
@@ -647,7 +647,7 @@ Slick automatically detects problems talking to the git remote and shows a marke
 | Marker | Meaning |
 | --- | --- |
 |  `SLICK_PROMPT_GIT_AUTH_SYMBOL` | The remote rejected your credentials (SSH key/token). |
-| 󰀦 `SLICK_PROMPT_GIT_OFFLINE_SYMBOL` | The remote could not be reached at all (no network, DNS failure, host down). |
+| 󰌙 `SLICK_PROMPT_GIT_OFFLINE_SYMBOL` | The remote could not be reached at all (no network, DNS failure, host down). |
 
 Only one marker is shown at a time; an authentication failure takes precedence.
 
@@ -671,7 +671,7 @@ Configure the markers:
 ```bash
 export SLICK_PROMPT_GIT_AUTH_SYMBOL=$'\uf456'         # Default
 export SLICK_PROMPT_GIT_AUTH_COLOR='#FF6B6B'   # Default
-export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0026'  # Default
+export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0319'  # Default
 export SLICK_PROMPT_GIT_OFFLINE_COLOR='#EED49F' # Default
 ```
 
