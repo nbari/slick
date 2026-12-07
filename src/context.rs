@@ -882,7 +882,9 @@ fn get_ansible_label() -> Option<String> {
     let any_ansible_var = std::env::vars_os()
         .any(|(name, value)| !value.is_empty() && name.as_encoded_bytes().starts_with(b"ANSIBLE_"));
     if !any_ansible_var {
-        return None;
+        return Path::new("ansible.cfg")
+            .is_file()
+            .then(|| "ansible".to_string());
     }
     get_ansible_label_from_env_vars(&get_env_var("ANSIBLE_INVENTORY"), any_ansible_var)
 }

@@ -40,6 +40,31 @@ fn prompt_data_with_branch(branch: &str) -> String {
     prompt_data(branch, "")
 }
 
+#[test]
+fn test_ansible_marker_uses_only_a_local_config_file() {
+    let project = tempdir().expect("create project");
+    let roles = project.path().join("roles");
+    fs::create_dir(&roles).expect("create roles directory");
+    fs::write(project.path().join("ansible.cfg"), "").expect("create local Ansible config");
+
+    let render = |cwd: &std::path::Path, inventory: &str| {
+        let output = common::slick_command()
+            .arg("prompt")
+            .current_dir(cwd)
+            .env("ANSIBLE_INVENTORY", inventory)
+            .output()
+            .expect("run slick");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("UTF-8 prompt")
+    };
+
+    assert!(render(project.path(), "").contains("(󱂚)"));
+    assert!(render(project.path(), "inventory/prod.yml").contains("(󱂚 prod.yml)"));
+    assert!(!render(&roles, "").contains("󱂚"));
+    fs::create_dir(roles.join("ansible.cfg")).expect("create directory named ansible.cfg");
+    assert!(!render(&roles, "").contains("󱂚"));
+}
+
 fn write_toolbox_metadata() -> (tempfile::TempDir, String, String) {
     let tempdir = tempdir().expect("tempdir should be created");
     let toolboxenv_path = tempdir.path().join(".toolboxenv");

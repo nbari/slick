@@ -568,7 +568,9 @@ export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B' # Default
 
 ## Ansible Detection
 
-Slick shows `(󱂚)` when any `ANSIBLE_*` environment variable is set, for example `ANSIBLE_REMOTE_USER` exported by a project's `.envrc`. If `ANSIBLE_INVENTORY` is set, the basename of its first entry is added: `(󱂚 hosts-prod.yml)`. Only the environment is checked; an `ansible.cfg` in the directory or an inventory passed with `-i` does not trigger the marker. It is rendered after the Kubernetes marker.
+Slick shows `(󱂚)` when any `ANSIBLE_*` environment variable has a nonempty value. For example, `ANSIBLE_REMOTE_USER=deploy` enables the marker in any directory. If `ANSIBLE_INVENTORY` names an inventory, Slick adds the basename of its first entry, as in `(󱂚 hosts-prod.yml)`.
+
+When those variables are empty or unset, Slick checks only whether `./ansible.cfg` is a regular file. This shows the marker in the directory containing the config. To keep it visible in subdirectories as well, export `ANSIBLE_CONFIG` with the full config path in your project environment.
 
 Configure the Ansible marker:
 ```bash
