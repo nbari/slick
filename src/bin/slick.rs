@@ -73,8 +73,7 @@ The default values are:
     PIPENV_ACTIVE_COLOR=#FFD43B (legacy fallback)
 "#;
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() {
+fn main() {
     let matches = Command::new("slick")
         .version(env!("CARGO_PKG_VERSION"))
         .long_version(env!("SLICK_LONG_VERSION"))
@@ -112,8 +111,13 @@ async fn main() {
         .get_matches();
 
     match matches.subcommand() {
-        Some(("precmd", _)) => precmd::render().await,
+        Some(("precmd", _)) => run_precmd(),
         Some(("prompt", sub_m)) => prompt::display(sub_m),
         _ => (),
     }
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn run_precmd() {
+    precmd::render().await;
 }
