@@ -300,7 +300,7 @@ fn test_plain_mode_replaces_icon_font_symbols_with_words() {
     assert!(!has_icon_font_glyph(&prompt), "{prompt:?}");
     assert!(
         prompt.contains(
-            "(devpod hfile) (aws prod) (k8s dev-cluster) (ansible) (project) nbari %~ main [M 1]"
+            "(devpod hfile) (aws prod) (k8s dev-cluster missing) (ansible) (project) nbari %~ main [M 1]"
         ),
         "{prompt:?}"
     );

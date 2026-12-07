@@ -38,8 +38,8 @@ fn render(envs: &[(&str, &str)]) -> String {
     render_with(&[], envs)
 }
 
-const CLASSIC: &str = "%F{7}(☁ prod) %F{7}(⎈ dev) %F{7}(🅰) %F{7}(🐍 project) %F{8}nbari %F{74}%~ %F{2}\u{e0a0} %F{160}main %F{5}[M 1] %F{6}⇣2 %F{red}🔒";
-const MODERN: &str = "%F{#FF9900}(\u{f0e0f} prod) %F{#5B8DEF}(\u{f10fe} dev) %F{#FF5F5F}(\u{f109a}) %F{#FFD43B}(\u{f0320} project) %F{#7C8597}nbari %F{#7DBFE8}%~ %F{#A6DA95}\u{e0a0} %F{#E5484D}main %F{#EED49F}~1 %F{#4A5263}| %F{#8BD5CA}⇣2 %F{#FF6B6B}\u{f456}";
+const CLASSIC: &str = "%F{7}(☁ prod) %F{7}(⎈ dev missing) %F{7}(🅰) %F{7}(🐍 project) %F{8}nbari %F{74}%~ %F{2}\u{e0a0} %F{160}main %F{5}[M 1] %F{6}⇣2 %F{red}🔒";
+const MODERN: &str = "%F{#FF9900}(\u{f0e0f} prod) %F{#5B8DEF}(\u{f10fe} dev missing) %F{#FF5F5F}(\u{f109a}) %F{#FFD43B}(\u{f0320} project) %F{#7C8597}nbari %F{#7DBFE8}%~ %F{#A6DA95}\u{e0a0} %F{#E5484D}main %F{#EED49F}~1 %F{#4A5263}| %F{#8BD5CA}⇣2 %F{#FF6B6B}\u{f456}";
 
 #[test]
 fn test_default_theme_uses_truecolor_and_nerd_font_symbols() {
@@ -66,7 +66,7 @@ fn test_classic_theme_keeps_explicit_settings() {
         ("SLICK_PROMPT_K8S_SYMBOL", "k"),
     ]);
     assert!(
-        prompt.contains("%F{#FF9900}(☁ prod) %F{7}(k dev) "),
+        prompt.contains("%F{#FF9900}(☁ prod) %F{7}(k dev missing) "),
         "{prompt:?}"
     );
 }

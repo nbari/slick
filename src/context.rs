@@ -459,7 +459,9 @@ const K8S_CONTEXT_MAX_LEN: usize = 64;
 enum KubeconfigContext {
     /// The file sets this context.
     Found(String),
-    /// The file is missing or sets no context: the next entry decides.
+    /// The file does not exist.
+    Missing,
+    /// The file sets no context: the next entry decides.
     Absent,
     /// The file cannot be read as a kubeconfig (not a regular file, no
     /// permission, too large, not UTF-8) or is written in a form this scan
@@ -788,7 +790,7 @@ fn kubeconfig_context(path: &str) -> KubeconfigContext {
     let file = match open_regular_file(Path::new(path)) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return KubeconfigContext::Absent;
+            return KubeconfigContext::Missing;
         }
         Err(_) => return KubeconfigContext::Unknown,
     };
@@ -804,25 +806,6 @@ fn kubeconfig_context(path: &str) -> KubeconfigContext {
     }
     // kubectl rejects a file that is not UTF-8.
     std::str::from_utf8(&content).map_or(KubeconfigContext::Unknown, parse_current_context)
-}
-
-/// The context `kubectl` would use for `KUBECONFIG`: the first
-/// `current-context` set by a listed file. Missing files and empty entries
-/// are skipped, as `kubectl` does; an entry that cannot be read ends the
-/// search without a context.
-fn current_k8s_context(kubeconfig: &str) -> Option<String> {
-    for path in kubeconfig
-        .split(':')
-        .filter(|path| !path.is_empty())
-        .take(KUBECONFIG_MAX_FILES)
-    {
-        match kubeconfig_context(path) {
-            KubeconfigContext::Found(context) => return Some(context),
-            KubeconfigContext::Absent => {}
-            KubeconfigContext::Unknown => return None,
-        }
-    }
-    None
 }
 
 /// A context name fit for the prompt: without control, bidirectional
@@ -862,30 +845,55 @@ fn display_k8s_context(context: &str, full: bool) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// Kubernetes label for `KUBECONFIG`: `k8s <current context>`, or when no
-/// listed file sets one, `k8s <file name of the first entry>`.
+/// For generic missing names, the parent directory often identifies the cluster.
+fn kubeconfig_file_label(path: &str, missing: bool) -> String {
+    let path = Path::new(path);
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return "k8s".to_string();
+    };
+    let display = if missing
+        && matches!(name, "config" | "kubeconfig")
+        && let Some(parent) = path.parent().and_then(Path::file_name)
+    {
+        format!("{}/{name}", parent.to_string_lossy())
+    } else {
+        name.to_owned()
+    };
+    let suffix = if missing { " missing" } else { "" };
+    display_k8s_context(&display, true).map_or_else(
+        || format!("k8s{suffix}"),
+        |name| format!("k8s {name}{suffix}"),
+    )
+}
+
 fn get_k8s_label_from_kubeconfig(kubeconfig: &str, full_context: bool) -> Option<String> {
     if kubeconfig.is_empty() {
         return None;
     }
 
-    if let Some(context) = current_k8s_context(kubeconfig)
-        .and_then(|context| display_k8s_context(&context, full_context))
-    {
-        return Some(format!("k8s {context}"));
-    }
-
-    let first_path = kubeconfig.split(':').next().unwrap_or_default().trim();
-    if first_path.is_empty() {
+    let mut paths = kubeconfig
+        .split(':')
+        .filter(|path| !path.is_empty())
+        .take(KUBECONFIG_MAX_FILES)
+        .peekable();
+    let Some(&first) = paths.peek() else {
         return Some("k8s".to_string());
+    };
+    let mut first_missing = false;
+    for (index, path) in paths.enumerate() {
+        match kubeconfig_context(path) {
+            KubeconfigContext::Found(context) => {
+                if let Some(context) = display_k8s_context(&context, full_context) {
+                    return Some(format!("k8s {context}"));
+                }
+                break;
+            }
+            KubeconfigContext::Missing => first_missing |= index == 0,
+            KubeconfigContext::Absent => {}
+            KubeconfigContext::Unknown => break,
+        }
     }
-
-    let name = Path::new(first_path)
-        .file_name()
-        .and_then(|segment| segment.to_str())
-        .filter(|segment| !segment.is_empty());
-
-    Some(name.map_or_else(|| "k8s".to_string(), |segment| format!("k8s {segment}")))
+    Some(kubeconfig_file_label(first, first_missing))
 }
 
 fn get_k8s_label() -> Option<String> {
@@ -1800,7 +1808,7 @@ mod tests {
     fn test_get_k8s_label_uses_first_kubeconfig_basename() {
         assert_eq!(
             get_k8s_label_from_kubeconfig("/nonexistent/dev:/nonexistent/prod", false),
-            Some("k8s dev".to_string())
+            Some("k8s dev missing".to_string())
         );
     }
 
@@ -1808,7 +1816,7 @@ mod tests {
     fn test_get_k8s_label_falls_back_when_first_entry_is_empty() {
         assert_eq!(
             get_k8s_label_from_kubeconfig(":/nonexistent/prod", false),
-            Some("k8s".to_string())
+            Some("k8s prod missing".to_string())
         );
     }
 

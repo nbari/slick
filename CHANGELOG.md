@@ -6,6 +6,7 @@
 - `just preview offline` shows the Git remote unreachable marker using your current prompt settings.
 
 ### Changed
+- Identify a missing Kubernetes config in the prompt and include its parent directory for generic config filenames.
 - An unreachable Git remote now shows the LAN disconnect glyph (U+F0319) in the default theme. SSH connection refusals use this marker, and denied credentials show the lock.
 
 ## 0.29.0 (2026-12-06)

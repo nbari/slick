@@ -557,7 +557,7 @@ Slick is not a YAML parser: to keep the prompt fast it reads only what it can re
 
 At most 32 `KUBECONFIG` entries are read. The name is shown without control, bidirectional-formatting and private-use characters, up to 64 characters.
 
-When no listed file sets a context (or none can be read), the marker falls back to the file name of the first entry, so `/tmp/dev-cluster:/tmp/prod-cluster` renders as `(󱃾 dev-cluster)`. If that cannot be resolved either, it shows `(󱃾)`.
+If no context can be determined, Slick shows the basename of the first nonempty entry. If opening that entry reported a missing file, Slick adds `missing`. For a generic filename such as `config` or `kubeconfig`, it includes the immediate parent when available, for example `(󱃾 wurzellos-fi-prod-01/kubeconfig missing)`. A missing entry is skipped if a later file supplies the current context. An existing empty or unreadable file keeps the ordinary filename fallback.
 
 Configure the Kubernetes marker:
 ```bash

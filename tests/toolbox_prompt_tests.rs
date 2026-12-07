@@ -714,6 +714,31 @@ fn test_aws_marker_renders_before_path_with_profile() {
 }
 
 #[test]
+fn test_missing_kubeconfig_shows_which_file_until_a_context_is_available() {
+    let dir = tempdir().expect("temp dir");
+    let cluster = dir.path().join("wurzellos-fi-prod-01");
+    fs::create_dir(&cluster).expect("create cluster directory");
+    let config = cluster.join("kubeconfig");
+    let second = dir.path().join("other");
+    let paths = std::env::join_paths([&config, &second]).expect("kubeconfig list");
+    let render = || {
+        let output = common::slick_command()
+            .arg("prompt")
+            .env("KUBECONFIG", &paths)
+            .env("SLICK_PROMPT_PLAIN", "1")
+            .output()
+            .expect("run slick");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("UTF-8 prompt")
+    };
+    assert!(render().contains("(k8s wurzellos-fi-prod-01/kubeconfig missing)"));
+    fs::write(&second, "current-context: dev").expect("write secondary config");
+    assert!(render().contains("(k8s dev)"));
+    fs::write(&config, "current-context: prod").expect("write primary config");
+    assert!(render().contains("(k8s prod)"));
+}
+
+#[test]
 fn test_k8s_marker_rejects_second_document_after_list() {
     let prompt = render_with_kubeconfig(
         "current-context: dev\nclusters:\n- name: c\n---\ncurrent-context: prod\n",
@@ -749,12 +774,12 @@ fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let k8s_index = stdout
-        .find("(󱃾 dev-cluster)")
+        .find("(󱃾 dev-cluster missing)")
         .expect("k8s marker should be present");
     let path_index = stdout.find("%~").expect("path marker should be present");
 
     assert!(k8s_index < path_index);
-    assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
+    assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster missing) "));
 }
 
 /// Renders the prompt with `KUBECONFIG` pointing at a file with `content`.
@@ -871,7 +896,7 @@ fn test_context_marker_order_includes_aws_and_k8s() {
         .find("(󰸏 prod)")
         .expect("aws marker should be present");
     let k8s_index = stdout
-        .find("(󱃾 dev-cluster)")
+        .find("(󱃾 dev-cluster missing)")
         .expect("k8s marker should be present");
     let python_index = stdout
         .find("(󰌠 project)")
@@ -912,6 +937,6 @@ fn test_transient_prompt_includes_aws_and_k8s_markers() {
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("%F{#FF9900}(󰸏 eu-central-1) "));
-    assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
+    assert!(stdout.contains("%F{#5B8DEF}(󱃾 dev-cluster missing) "));
     assert!(!stdout.contains('\n'));
 }

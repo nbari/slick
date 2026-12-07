@@ -56,7 +56,7 @@ fn test_k8s_marker_uses_the_default_symbol() {
         "KUBECONFIG",
         "/nonexistent/dev-cluster:/nonexistent/prod-cluster",
     )];
-    assert!(render(&kubeconfig).contains("%F{#5B8DEF}(󱃾 dev-cluster) "));
+    assert!(render(&kubeconfig).contains("%F{#5B8DEF}(󱃾 dev-cluster missing) "));
     assert!(render(&[("KUBECONFIG", "/")]).contains("%F{#5B8DEF}(󱃾) "));
 
     let mut short = kubeconfig.to_vec();
@@ -71,7 +71,10 @@ fn test_k8s_marker_symbol_and_color_are_configurable() {
         ("SLICK_PROMPT_K8S_SYMBOL", "☸"),
         ("SLICK_PROMPT_K8S_COLOR", "33"),
     ]);
-    assert!(prompt.contains("%F{33}(☸ dev-cluster) "), "{prompt:?}");
+    assert!(
+        prompt.contains("%F{33}(☸ dev-cluster missing) "),
+        "{prompt:?}"
+    );
 }
 
 #[test]
@@ -80,7 +83,7 @@ fn test_k8s_marker_without_a_symbol_keeps_the_text_form() {
         ("KUBECONFIG", "/nonexistent/dev-cluster"),
         ("SLICK_PROMPT_K8S_SYMBOL", ""),
     ];
-    assert!(render(&text).contains("%F{#5B8DEF}(k8s dev-cluster) "));
+    assert!(render(&text).contains("%F{#5B8DEF}(k8s dev-cluster missing) "));
 
     let mut short = text.to_vec();
     short.push(("SLICK_PROMPT_SHORT_CONTEXT", "1"));
@@ -124,7 +127,7 @@ fn test_ansible_marker_sits_between_k8s_and_python() {
         ("VIRTUAL_ENV", "/tmp/venvs/project"),
     ]);
     let position = |needle: &str| prompt.find(needle).expect(needle);
-    assert!(position("(󱃾 dev)") < position("(󱂚)"));
+    assert!(position("(󱃾 dev missing)") < position("(󱂚)"));
     assert!(position("(󱂚)") < position("(󰌠 project)"));
 }
 
