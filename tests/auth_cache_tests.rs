@@ -165,21 +165,6 @@ fn test_auth_cache_multiple_writes() {
 }
 
 #[test]
-fn test_auth_cache_path_generation() {
-    let dir = TempDir::new().unwrap();
-    let first = git2::Repository::init(dir.path().join("Aa")).unwrap();
-    let second = git2::Repository::init(dir.path().join("BB")).unwrap();
-    assert_ne!(
-        git::get_auth_cache_path(&first).unwrap(),
-        git::get_auth_cache_path(&second).unwrap()
-    );
-    assert_ne!(
-        git::get_fetch_stamp_path(&first).unwrap(),
-        git::get_fetch_stamp_path(&second).unwrap()
-    );
-}
-
-#[test]
 fn test_auth_cache_whitespace_in_status() {
     let dir = TempDir::new().unwrap();
     let cache_path = dir.path().join("auth_test");

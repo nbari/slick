@@ -360,6 +360,28 @@ fn test_subdirectories_share_the_repository_stamp() {
 }
 
 #[test]
+fn test_colliding_repository_names_have_separate_fetch_caches() {
+    let fixture = fixture();
+    // These sibling names collided with the previous cache key.
+    let first = fixture.root.join("Aa");
+    let second = fixture.root.join("BB");
+    git2::Repository::init(&first).unwrap();
+    git2::Repository::init(&second).unwrap();
+
+    write_fake_git(
+        &fixture,
+        "echo 'Permission denied (publickey).' >&2\nexit 128",
+    );
+    let failed = run_precmd_in(&fixture, &first, &[]);
+    assert_eq!(failed.last().unwrap()["auth_failed"], true);
+
+    write_fake_git(&fixture, "exit 0");
+    let healthy = run_precmd_in(&fixture, &second, &[]);
+    assert!(healthy.iter().all(|phase| phase["auth_failed"] == false));
+    assert_eq!(fetch_count(&fixture.log), 2);
+}
+
+#[test]
 fn test_each_repository_is_throttled_independently() {
     let fixture = fixture();
     let second = fixture.root.join("second");
