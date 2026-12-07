@@ -314,23 +314,21 @@ pub fn get_status(repo: &Repository) -> Result<String, Error> {
 fn cache_file_path(repo: &Repository, prefix: &str) -> Option<PathBuf> {
     // Use workdir (repo root) instead of .git path for a stable cache key;
     // canonicalize to get an absolute path and resolve symlinks.
-    let repo_path = repo
-        .workdir()
-        .and_then(|p| p.canonicalize().ok())?
-        .to_str()?
-        .to_string();
+    let repo_path = repo.workdir()?.canonicalize().ok()?;
 
     let cache_dir = env::var("SLICK_TEST_AUTH_CACHE_DIR")
         .or_else(|_| env::var("XDG_CACHE_HOME"))
         .or_else(|_| env::var("HOME").map(|h| format!("{h}/.cache")))
         .ok()?;
 
-    let hash = repo_path.bytes().fold(0u64, |acc, b| {
-        acc.wrapping_mul(31).wrapping_add(u64::from(b))
-    });
+    let hash = git2::Oid::hash_object(
+        git2::ObjectType::Blob,
+        repo_path.as_os_str().as_encoded_bytes(),
+    )
+    .ok()?;
 
     let cache_path = PathBuf::from(cache_dir).join("slick");
-    Some(cache_path.join(format!("{prefix}_{hash:x}")))
+    Some(cache_path.join(format!("{prefix}_{hash}")))
 }
 
 /// Path of the per-repository cache holding the last fetch outcome.
