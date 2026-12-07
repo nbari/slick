@@ -642,6 +642,15 @@ fn test_aws_marker_renders_before_path_with_profile() {
 }
 
 #[test]
+fn test_k8s_marker_rejects_second_document_after_list() {
+    let prompt = render_with_kubeconfig(
+        "current-context: dev\nclusters:\n- name: c\n---\ncurrent-context: prod\n",
+        &[("SLICK_PROMPT_K8S_SYMBOL", "")],
+    );
+    assert!(prompt.contains("(k8s kubeconfig)"), "{prompt}");
+}
+
+#[test]
 fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
     let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")

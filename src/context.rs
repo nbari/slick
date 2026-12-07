@@ -676,7 +676,10 @@ fn parse_yaml_current_context(document: &str) -> KubeconfigContext {
         if spans_several_lines(line) {
             return Unknown;
         }
-        if line.starts_with(BLANKS) || (list_allowed && line.starts_with('-')) {
+        let list_item = line
+            .strip_prefix('-')
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(BLANKS));
+        if line.starts_with(BLANKS) || (list_allowed && list_item) {
             continue;
         }
         // Anything but `key: value` at the first column: a second document,
@@ -1498,6 +1501,7 @@ mod tests {
         // Each of these would give a wrong name, or hide the context from a
         // later file, if it were read as "dev" or as unset.
         for kubeconfig in [
+            "current-context: dev\nclusters:\n- name: c\n---\ncurrent-context: prod\n",
             // Escapes, anchors, aliases, tags and block scalars.
             "current-context: \"a\\\"b\"\n",
             "current-context: 'dev''prod'\n",
