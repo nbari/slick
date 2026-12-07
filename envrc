@@ -253,7 +253,7 @@ export SLICK_PROMPT_GIT_ACTION_COLOR='#EED49F'
 
 # Git status style (changes in the working tree)
 # Default: signs, the marks git diff uses, one color per kind and no brackets.
-# A dim | separates the local details (changes, rebase/merge, staged, stash),
+# A dim | separates the local details (changes, rebase/merge, staged, stash, worktrees),
 # the remote ones (ahead/behind, fetch problems) and the elapsed time:
 #   ~1 +2 -3 ?4 staged | ⇣2 | 1m15s
 #   ×  conflict   ~  modified   +  added   -  deleted   »  renamed   ?  untracked
@@ -280,6 +280,12 @@ export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4'
 # Default symbol:  (Nerd Font glyph U+F51E); set to "" to hide the count
 #export SLICK_PROMPT_GIT_STASH_COLOR='#F5A97F'
 #export SLICK_PROMPT_GIT_STASH_SYMBOL=$'\uf51e'
+
+# Registered linked worktrees, excluding the main checkout (e.g. 2)
+# Nerd Fonts 3.5+ provides the worktree glyph (U+EC7E).
+# Set the symbol to "" to hide the count. The classic theme hides it by default.
+#export SLICK_PROMPT_GIT_WORKTREE_SYMBOL=$'\uec7e'
+#export SLICK_PROMPT_GIT_WORKTREE_COLOR='#8BD5CA'
 
 # Git remote status color (ahead/behind)
 # Default: #8BD5CA (teal)

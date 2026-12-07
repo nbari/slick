@@ -84,8 +84,11 @@ impl StatusCounts {
 pub struct Prompt {
     /// The current Git action (e.g., "rebase", "merge", "am/rebase").
     pub action: String,
-    /// The current branch name (or "(no branch)" for detached HEAD).
+    /// The current branch name, or "HEAD" for a detached checkout.
     pub branch: String,
+    /// Abbreviated commit ID when HEAD points directly to a commit.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detached_commit: String,
     /// Information about remote tracking branches (e.g., "⇡1", "⇣2").
     pub remote: Vec<String>,
     /// True if there are staged changes.
@@ -102,6 +105,9 @@ pub struct Prompt {
     /// Number of stash entries.
     #[serde(default)]
     pub stash: usize,
+    /// Registered linked worktrees, excluding the main checkout.
+    #[serde(default)]
+    pub linked_worktrees: usize,
 }
 
 /// Outcome of the most recent `git fetch`, as persisted in the cache file.
@@ -164,7 +170,19 @@ impl FetchStatus {
 #[must_use]
 pub fn build_prompt_fast(repo: &Repository) -> Prompt {
     // get branch (instant - just reading HEAD)
+    let mut detached_commit = String::new();
     let branch = match repo.head() {
+        // A symbolic HEAD resolves to its branch ref, even for a branch named HEAD.
+        Ok(head) if head.name_bytes() == b"HEAD" => {
+            if let Some(oid) = head.target() {
+                detached_commit = repo
+                    .find_object(oid, None)
+                    .and_then(|object| object.short_id())
+                    .and_then(|short| short.as_str().map(str::to_owned))
+                    .unwrap_or_else(|_| oid.to_string());
+            }
+            "HEAD".to_owned()
+        }
         Ok(head) => head
             .shorthand()
             .map_or_else(|_| NO_BRANCH.to_owned(), str::to_owned),
@@ -183,6 +201,8 @@ pub fn build_prompt_fast(repo: &Repository) -> Prompt {
     };
     let mut prompt = Prompt {
         branch,
+        detached_commit,
+        linked_worktrees: linked_worktree_count(repo),
         ..Prompt::default()
     };
 
@@ -215,6 +235,23 @@ pub fn build_prompt_fast(repo: &Repository) -> Prompt {
     prompt.stash = stash_count(repo);
 
     prompt
+}
+
+/// Count registrations in the shared Git directory so offline or locked
+/// checkouts are included. libgit2's worktree list can include stray files.
+fn linked_worktree_count(repo: &Repository) -> usize {
+    let Ok(entries) = fs::read_dir(repo.commondir().join("worktrees")) else {
+        return 0;
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            let path = entry.path();
+            ["gitdir", "HEAD", "commondir"]
+                .iter()
+                .all(|name| path.join(name).is_file())
+        })
+        .count()
 }
 
 /// Builds the ahead/behind markers (e.g. `["⇣2", "⇡1"]`) for the current branch.

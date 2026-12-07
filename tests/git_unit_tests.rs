@@ -11,6 +11,50 @@ mod git_unit_tests {
     use slick::git;
 
     #[test]
+    fn test_linked_worktree_count_from_main_and_linked_checkout() {
+        let (_main, repo) = common::create_test_repo();
+        common::create_commit(&repo, "initial commit");
+        assert_eq!(git::build_prompt_fast(&repo).linked_worktrees, 0);
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("first checkout");
+        repo.worktree("first", &path, None).unwrap();
+        let nested = path.join("subdir");
+        fs::create_dir(&nested).unwrap();
+        let linked = git2::Repository::discover(nested).unwrap();
+        assert_eq!(git::build_prompt_fast(&repo).linked_worktrees, 1);
+        assert_eq!(git::build_prompt_fast(&linked).linked_worktrees, 1);
+
+        let second = dir.path().join("second");
+        repo.worktree("second", &second, None).unwrap();
+        assert_eq!(git::build_prompt_fast(&linked).linked_worktrees, 2);
+        fs::remove_dir_all(second).unwrap();
+        // Git still lists a missing checkout until its registration is pruned.
+        assert_eq!(git::build_prompt_fast(&repo).linked_worktrees, 2);
+        repo.find_worktree("second").unwrap().prune(None).unwrap();
+        assert_eq!(git::build_prompt_fast(&linked).linked_worktrees, 1);
+    }
+
+    #[test]
+    fn test_worktree_count_ignores_stray_registry_entries() {
+        let (_main, repo) = common::create_test_repo();
+        common::create_commit(&repo, "initial commit");
+        let temp = tempfile::tempdir().unwrap();
+        let linked = repo
+            .worktree("linked", &temp.path().join("linked"), None)
+            .unwrap();
+        let registry = repo.commondir().join("worktrees");
+        fs::create_dir_all(registry.join("empty")).unwrap();
+        fs::write(registry.join(".DS_Store"), "").unwrap();
+        fs::write(registry.join("backup"), "").unwrap();
+        assert_eq!(git::build_prompt_fast(&repo).linked_worktrees, 1);
+
+        temp.close().unwrap();
+        linked.prune(None).unwrap();
+        assert_eq!(git::build_prompt_fast(&repo).linked_worktrees, 0);
+    }
+
+    #[test]
     fn test_unix_timestamp() {
         let timestamp = git::unix_timestamp();
         assert!(timestamp > 0);

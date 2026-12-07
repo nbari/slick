@@ -1,3 +1,11 @@
+## Unreleased
+
+### Added
+
+- Show `detached @ <commit>` in the branch color when HEAD is detached, including in linked worktrees and transient prompts.
+- Show the number of registered linked Git worktrees in the prompt, including when working in the main checkout (`1` for one linked worktree, or `wt:1` in plain mode).
+- Run `just preview worktree` to see the worktree marker with your current prompt settings.
+
 ## 0.30.0 (2026-12-07)
 
 ### Added

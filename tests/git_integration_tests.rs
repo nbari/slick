@@ -17,6 +17,81 @@ fn stage_paths(repo: &git2::Repository, paths: &[&str]) {
 }
 
 #[test]
+fn test_worktree_marker_appears_and_clears_across_prompt_updates() {
+    let (main, repo) = common::create_test_repo();
+    repo.set_head("refs/heads/main").unwrap();
+    repo.config().unwrap().set_i32("core.abbrev", 10).unwrap();
+    common::create_commit(&repo, "initial commit");
+    let commit = repo.head().unwrap().target().unwrap().to_string();
+    let detached_label = format!("detached @ {}", &commit[..10]);
+    let temp = TempDir::new().unwrap();
+    let linked = temp.path().join("detached checkout");
+    let worktree = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .current_dir(main.path())
+            .args(["-c", "core.hooksPath=/dev/null", "worktree"])
+            .args(args)
+            .arg(&linked)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let check_prompt = |cwd: &Path, head: &str, expected: Option<&str>| {
+        let output = common::slick_command()
+            .current_dir(cwd)
+            .arg("precmd")
+            .env("SLICK_PROMPT_GIT_FETCH", "0")
+            .env("SLICK_TEST_AUTH_CACHE_DIR", temp.path())
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let phases = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            phases.lines().count() >= 2,
+            "missing fast or status update: {phases}"
+        );
+        for phase in phases.lines() {
+            let output = common::slick_command()
+                .current_dir(cwd)
+                .env("SLICK_PROMPT_PLAIN", "1")
+                .args(["prompt", "-d", phase])
+                .output()
+                .unwrap();
+            assert!(output.status.success());
+            let prompt = String::from_utf8(output.stdout).unwrap();
+            assert!(prompt.contains(&format!(" {head} ")), "{cwd:?}: {prompt}");
+            let marker = prompt
+                .split_whitespace()
+                .find(|part| part.starts_with("wt:"));
+            assert_eq!(marker, expected, "{cwd:?}: {prompt}");
+        }
+    };
+
+    check_prompt(main.path(), "main", None);
+    worktree(&["add", "--detach"]);
+    check_prompt(main.path(), "main", Some("wt:1"));
+    let nested = linked.join("nested");
+    fs::create_dir(&nested).unwrap();
+    check_prompt(&nested, &detached_label, Some("wt:1"));
+    let linked_repo = git2::Repository::open(&linked).unwrap();
+    linked_repo
+        .branch(
+            "review-fix",
+            &linked_repo.head().unwrap().peel_to_commit().unwrap(),
+            false,
+        )
+        .unwrap();
+    linked_repo.set_head("refs/heads/review-fix").unwrap();
+    check_prompt(&nested, "review-fix", Some("wt:1"));
+    worktree(&["remove"]);
+    check_prompt(main.path(), "main", None);
+}
+
+#[test]
 fn test_repo_discovery() {
     let (_dir, repo) = common::create_test_repo();
     let path = repo.path().parent().unwrap();
@@ -62,8 +137,10 @@ fn test_detached_head() {
     let commit = head.peel_to_commit().unwrap();
     repo.set_head_detached(commit.id()).unwrap();
 
-    let head = repo.head().unwrap();
-    assert!(!head.is_branch());
+    let prompt = git::build_prompt_fast(&repo);
+    assert_eq!(prompt.branch, "HEAD");
+    assert!(prompt.detached_commit.len() >= 4);
+    assert!(commit.id().to_string().starts_with(&prompt.detached_commit));
 }
 
 #[test]

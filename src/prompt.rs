@@ -21,6 +21,7 @@ use uzers::get_current_uid;
 struct Prompt {
     action: String,
     branch: String,
+    detached_commit: String,
     remote: Vec<String>,
     staged: bool,
     status: String,
@@ -28,6 +29,7 @@ struct Prompt {
     auth_failed: bool,
     fetch_failed: bool,
     stash: usize,
+    linked_worktrees: usize,
 }
 
 const INTERNAL_DOLLAR_PSVAR_ENV: &str = "_SLICK_PROMPT_PSVAR_DOLLAR";
@@ -217,12 +219,13 @@ fn current_path_symbol(encoding: PromptLiteralEncoding) -> String {
     compact_path(&current_dir, home_dir.as_deref(), encoding)
 }
 
-fn append_branch(prompt: &mut String, branch: &str, encoding: PromptLiteralEncoding) {
-    if branch.is_empty() {
-        return;
-    }
-
-    let branch_color = if branch == "master" || branch == "main" {
+fn append_branch(prompt: &mut String, data: &Prompt, encoding: PromptLiteralEncoding) {
+    let (prefix, label) = if data.detached_commit.is_empty() {
+        ("", data.branch.as_str())
+    } else {
+        ("detached @ ", data.detached_commit.as_str())
+    };
+    let branch_color = if matches!(label, "master" | "main") {
         get_env("SLICK_PROMPT_GIT_MAIN_BRANCH_COLOR")
     } else {
         get_env("SLICK_PROMPT_GIT_BRANCH_COLOR")
@@ -240,8 +243,8 @@ fn append_branch(prompt: &mut String, branch: &str, encoding: PromptLiteralEncod
 
     let _ = write!(
         prompt,
-        "%F{{{branch_color}}}{}",
-        escape_prompt_literal(branch, encoding)
+        "%F{{{branch_color}}}{prefix}{}",
+        escape_prompt_literal(label, encoding)
     );
 }
 
@@ -406,7 +409,7 @@ fn git_remote(deserialized: &Prompt) -> String {
     )
 }
 
-/// The rebase/merge action, the staged marker and the stash count.
+/// The rebase/merge action, staged marker, stash count and linked worktree count.
 fn git_local_state(deserialized: &Prompt, grouped: bool) -> String {
     let mut state = String::new();
     if !deserialized.action.is_empty() {
@@ -434,6 +437,16 @@ fn git_local_state(deserialized: &Prompt, grouped: bool) -> String {
             get_env("SLICK_PROMPT_GIT_STASH_COLOR"),
             readable_symbol(stash_symbol, "stash:"),
             deserialized.stash
+        );
+    }
+    let worktree_symbol = get_env("SLICK_PROMPT_GIT_WORKTREE_SYMBOL");
+    if deserialized.linked_worktrees > 0 && !worktree_symbol.is_empty() {
+        let _ = write!(
+            state,
+            "%F{{{}}}{}{} ",
+            get_env("SLICK_PROMPT_GIT_WORKTREE_COLOR"),
+            readable_symbol(worktree_symbol, "wt:"),
+            deserialized.linked_worktrees
         );
     }
     state
@@ -474,8 +487,8 @@ fn append_git_metadata(
     deserialized: &Prompt,
     encoding: PromptLiteralEncoding,
 ) -> bool {
-    if !deserialized.branch.is_empty() {
-        append_branch(prompt, &deserialized.branch, encoding);
+    if !deserialized.branch.is_empty() || !deserialized.detached_commit.is_empty() {
+        append_branch(prompt, deserialized, encoding);
         prompt.push(' ');
     }
 
@@ -583,9 +596,9 @@ fn build_transient_prompt(
         get_env("SLICK_PROMPT_PATH_COLOR")
     );
 
-    if !deserialized.branch.is_empty() {
+    if !deserialized.branch.is_empty() || !deserialized.detached_commit.is_empty() {
         prompt.push(' ');
-        append_branch(&mut prompt, &deserialized.branch, encoding);
+        append_branch(&mut prompt, deserialized, encoding);
     }
 
     let _ = write!(
@@ -981,7 +994,11 @@ mod tests {
             return;
         }
         let mut prompt = String::new();
-        append_branch(&mut prompt, "main", PromptLiteralEncoding::Backslash);
+        let data = super::Prompt {
+            branch: "main".to_owned(),
+            ..Default::default()
+        };
+        append_branch(&mut prompt, &data, PromptLiteralEncoding::Backslash);
         assert_eq!(prompt, "%F{#A6DA95} %F{#E5484D}main");
     }
 

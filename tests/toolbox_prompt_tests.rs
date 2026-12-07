@@ -15,6 +15,75 @@ fn prompt_data(branch: &str, status: &str) -> String {
 }
 
 #[test]
+fn test_detached_label_keeps_the_configured_branch_symbol_and_color() {
+    let render = |data: &str, flags: &[&str]| {
+        let output = common::slick_command()
+            .env("SLICK_PROMPT_GIT_BRANCH_SYMBOL", "BRANCH")
+            .env("SLICK_PROMPT_GIT_BRANCH_COLOR", "3")
+            .args(["prompt", "-d", data])
+            .args(flags)
+            .output()
+            .expect("render prompt");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("UTF-8 prompt")
+    };
+    let data = r#"{"branch":"HEAD","detached_commit":"a31c42f","linked_worktrees":1}"#;
+    for flags in [&[][..], &["--transient"][..]] {
+        let prompt = render(data, flags);
+        assert!(
+            prompt.contains("BRANCH %F{3}detached @ a31c42f "),
+            "{prompt}"
+        );
+    }
+    assert!(render(data, &[]).contains("detached @ a31c42f %F{#8BD5CA}1"));
+    let named = r#"{"branch":"feature/login","linked_worktrees":1}"#;
+    assert!(render(named, &[]).contains("BRANCH %F{3}feature/login %F{#8BD5CA}1"));
+}
+
+#[test]
+fn test_linked_worktree_count_in_rendered_prompt() {
+    let render = |data: &str, settings: &[(&str, &str)]| {
+        let output = common::slick_command()
+            .args(["prompt", "-d", data])
+            .envs(settings.iter().copied())
+            .output()
+            .expect("render worktree marker");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("UTF-8 prompt")
+    };
+    let data = r#"{"branch":"main","linked_worktrees":2}"#;
+    assert!(render(data, &[]).contains("main %F{#8BD5CA}\u{ec7e}2\n"));
+    assert!(render(data, &[("SLICK_PROMPT_PLAIN", "1")]).contains("main wt:2 "));
+    assert!(render(data, &[("SLICK_PROMPT_GIT_WORKTREE_SYMBOL", "")]).contains("main\n"));
+    assert!(render(data, &[("SLICK_PROMPT_THEME", "classic")]).contains("main\n"));
+    let classic = render(
+        data,
+        &[
+            ("SLICK_PROMPT_THEME", "classic"),
+            ("SLICK_PROMPT_GIT_WORKTREE_SYMBOL", "wt:"),
+        ],
+    );
+    assert!(classic.contains("main %F{6}wt:2\n"), "{classic:?}");
+    assert!(
+        render(
+            data,
+            &[
+                ("SLICK_PROMPT_GIT_WORKTREE_SYMBOL", "W"),
+                ("SLICK_PROMPT_GIT_WORKTREE_COLOR", "3")
+            ]
+        )
+        .contains("%F{3}W2\n")
+    );
+    for single in [
+        r#"{"branch":"main"}"#,
+        r#"{"branch":"main","linked_worktrees":0}"#,
+    ] {
+        let prompt = render(single, &[]);
+        assert!(prompt.contains("main\n"));
+    }
+}
+
+#[test]
 fn test_openbao_target_precedence_and_redaction() {
     let render = |bao: &str, vault: &str, plain: &str| {
         let output = common::slick_command()

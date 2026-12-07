@@ -297,6 +297,25 @@ fn test_preview_script_renders_every_section() {
         }
         // The rendered prompts themselves, not only their headings.
         let text = strip_ansi(&stdout);
+        let worktree_prompt = text
+            .split_once("Linked worktrees (2)\n")
+            .and_then(|(_, rest)| rest.lines().next())
+            .expect("linked worktree preview");
+        assert_eq!(
+            worktree_prompt.contains("\u{ec7e}2"),
+            theme.is_empty(),
+            "{worktree_prompt}"
+        );
+        let worktree_legend = text
+            .lines()
+            .find(|line| line.contains("Git linked worktrees"));
+        if theme.is_empty() {
+            let row = worktree_legend.expect("worktree symbol in the preview legend");
+            assert!(row.starts_with('\u{ec7e}'), "{row}");
+            assert!(row.ends_with("SLICK_PROMPT_GIT_WORKTREE_SYMBOL"), "{row}");
+        } else {
+            assert!(worktree_legend.is_none());
+        }
         let offline_prompt = text
             .split_once("Git remote unreachable (SSH connection refused)\n")
             .and_then(|(_, rest)| rest.lines().next())
@@ -335,6 +354,30 @@ fn test_preview_script_renders_every_section() {
             "the symbol list is shown for the default theme only"
         );
     }
+}
+
+#[test]
+fn test_worktree_preview_uses_the_configured_marker() {
+    let output = common::slick_command_env(std::process::Command::new("zsh"))
+        .args([
+            "-df",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/preview_prompt.zsh"),
+            "worktree",
+        ])
+        .env("SLICK_PREVIEW_BIN", env!("CARGO_BIN_EXE_slick"))
+        .env("SLICK_PROMPT_GIT_WORKTREE_SYMBOL", "trees:")
+        .output()
+        .expect("run the worktree preview");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    assert!(text.contains("Linked worktrees (2)\n"));
+    assert!(text.contains("develop ~10 trees:2"));
+    assert!(text.contains(" detached @ a31c42f ~10 trees:2"));
+    assert!(!text.contains("Prompt Preview"));
 }
 
 #[test]
@@ -378,6 +421,16 @@ fn test_git_details_are_grouped_with_separators() {
 
     // A separator only stands between two groups that are both shown.
     for (data, elapsed, expected) in [
+        (
+            r#"{"branch":"develop","linked_worktrees":1,"remote":["⇡2"]}"#,
+            "75",
+            "develop %F{#8BD5CA}\u{ec7e}1 %F{#4A5263}| %F{#8BD5CA}⇡2 %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n",
+        ),
+        (
+            r#"{"branch":"develop","linked_worktrees":1}"#,
+            "75",
+            "develop %F{#8BD5CA}\u{ec7e}1 %F{#4A5263}| %F{#EED49F}\u{f520} 1m15s\n",
+        ),
         (
             r#"{"branch":"develop","status":"M 1"}"#,
             "0",

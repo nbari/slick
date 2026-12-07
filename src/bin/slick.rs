@@ -36,6 +36,8 @@ The default values are:
     SLICK_PROMPT_GIT_STAGED_COLOR=#CDD6F4
     SLICK_PROMPT_GIT_STASH_COLOR=#F5A97F
     SLICK_PROMPT_GIT_STASH_SYMBOL= (shown before the number of stashes; set to "" to hide the count)
+    SLICK_PROMPT_GIT_WORKTREE_COLOR=#8BD5CA
+    SLICK_PROMPT_GIT_WORKTREE_SYMBOL= (prefix for the linked worktree count, empty to hide)
     SLICK_PROMPT_EXIT_CODE=1 (shows the exit status of a failed command before the prompt symbol; 0 to disable)
     SLICK_PROMPT_GIT_STATUS_COLOR=#C6A0F6 (the letters style, and any kind missing from the list below)
     SLICK_PROMPT_GIT_STATUS_STYLE=signs (signs: ~1 +2 -3 ?4 staged | ⇣2, no brackets; letters: [M 1 A 2 D 3 ?? 4] ⇣2 [staged])

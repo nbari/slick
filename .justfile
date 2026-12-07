@@ -46,7 +46,7 @@ check: clippy
 fmt:
   cargo fmt --all
 
-# Preview prompt contexts with current SLICK_PROMPT_* settings
+# Preview all prompt contexts, or select offline or worktree
 preview mode="once":
   zsh scripts/preview_prompt.zsh {{quote(mode)}}
 

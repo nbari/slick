@@ -47,11 +47,11 @@ prompt_data() {
   for marker in "$@"; do
     markers+=("$(json_string "$marker")")
   done
-  printf '{"action":%s,"auth_failed":%s,"fetch_failed":%s,"branch":%s,"remote":[%s],"staged":%s,"status":%s,"stash":%s,"u_name":""}' \
+  printf '{"action":%s,"auth_failed":%s,"fetch_failed":%s,"branch":%s,"detached_commit":%s,"remote":[%s],"staged":%s,"status":%s,"stash":%s,"linked_worktrees":%s,"u_name":""}' \
     "$(json_string "${PREVIEW_ACTION:-}")" "$auth_failed" "$fetch_failed" \
-    "$(json_string "${PREVIEW_BRANCH:-$SLICK_PREVIEW_BRANCH}")" "${(j:,:)markers}" \
+    "$(json_string "${PREVIEW_BRANCH:-$SLICK_PREVIEW_BRANCH}")" "$(json_string "${PREVIEW_DETACHED_COMMIT:-}")" "${(j:,:)markers}" \
     "${PREVIEW_STAGED:-false}" "$(json_string "${PREVIEW_STATUS:-$SLICK_PREVIEW_STATUS}")" \
-    "$(( ${PREVIEW_STASH:-0} ))"
+    "$(( ${PREVIEW_STASH:-0} ))" "$(( ${PREVIEW_WORKTREES:-0} ))"
 }
 
 # Whether the classic theme is selected, read as the binary reads it
@@ -114,9 +114,10 @@ trap cleanup EXIT
 
 usage() {
   cat <<'USAGE'
-Usage: zsh scripts/preview_prompt.zsh [offline | --watch]
+Usage: zsh scripts/preview_prompt.zsh [offline | worktree | --watch]
 
 Use offline to preview the Git remote unreachable marker on its own.
+Use worktree to preview the linked worktree count.
 
 Renders prompt previews for the common context markers using the current
 SLICK_PROMPT_* environment variables plus simulated Toolbx, DevPod, AWS, k8s,
@@ -231,6 +232,15 @@ show_offline() {
   show_example "Git remote unreachable (SSH connection refused)"
 }
 
+show_worktree() {
+  local PREVIEW_WORKTREES=2
+  local PREVIEW_DATA=$(prompt_data false false)
+  show_example "Linked worktrees (2)"
+  local PREVIEW_BRANCH=HEAD PREVIEW_DETACHED_COMMIT=a31c42f
+  PREVIEW_DATA=$(prompt_data false false)
+  show_example "Detached checkout"
+}
+
 show_examples() {
   local kubeconfig
   kubeconfig=$(preview_kubeconfig)
@@ -323,6 +333,8 @@ show_examples() {
     SLICK_PROMPT_GIT_STATUS_STYLE=letters
   PREVIEW_STATUS=''
 
+  show_worktree
+
   PREVIEW_STASH=2
   PREVIEW_DATA=$(prompt_data false false)
   show_example "Stashed changes (2 stashes)"
@@ -388,6 +400,7 @@ show_symbols() {
     'Git behind:GIT_REMOTE_BEHIND:GIT_REMOTE_COLOR'
     'Git authentication failed:GIT_AUTH_SYMBOL:GIT_AUTH_COLOR'
     'Git remote unreachable:GIT_OFFLINE_SYMBOL:GIT_OFFLINE_COLOR'
+    'Git linked worktrees:GIT_WORKTREE_SYMBOL:GIT_WORKTREE_COLOR'
     'Git stash count:GIT_STASH_SYMBOL:GIT_STASH_COLOR'
     'Elapsed time:TIME_ELAPSED_SYMBOL:TIME_ELAPSED_COLOR'
     'Prompt:SYMBOL:SYMBOL_COLOR'
@@ -432,7 +445,7 @@ main() {
   local mode=${1:-once}
 
   case "$mode" in
-    once|offline)
+    once|offline|worktree)
       ;;
     --watch)
       ;;
@@ -450,6 +463,10 @@ main() {
   ensure_binary
   if [[ "$mode" == offline ]]; then
     show_offline
+    return
+  fi
+  if [[ "$mode" == worktree ]]; then
+    show_worktree
     return
   fi
   setup_toolbox_fixture

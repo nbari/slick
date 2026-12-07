@@ -221,6 +221,7 @@ export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'  # Default; set to "" to disable
 export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'  # Toolbx marker symbol
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'          # DevPod marker symbol
 export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'    # Shown before the elapsed time ("" = none)
+export SLICK_PROMPT_GIT_WORKTREE_SYMBOL=$'\uec7e'      # Prefix for the linked worktree count ("" hides it)
 export SLICK_PROMPT_GIT_STASH_SYMBOL=$'\uf51e'       # Shown before the number of stashes ("" = no count)
 export SLICK_PROMPT_EXIT_CODE=1                      # Show a failed command's exit status before the symbol (0 = off)
 export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'   # AWS marker symbol ("" = text form)
@@ -260,6 +261,7 @@ export SLICK_PROMPT_SEPARATOR_COLOR='#4A5263'   # The | between groups of detail
 export SLICK_PROMPT_GIT_STATUS_COLORS='conflict=#FF6B6B,modified=#EED49F,added=#A6DA95,deleted=#FF6B6B,renamed=#7DBFE8,untracked=#7C8597'  # Color per kind in the signs style
 export SLICK_PROMPT_GIT_STATUS_COLOR='#C6A0F6' # Letters style color, and any kind missing above
 export SLICK_PROMPT_GIT_STAGED_COLOR='#CDD6F4' # Staged files color
+export SLICK_PROMPT_GIT_WORKTREE_COLOR='#8BD5CA'  # Linked worktree count color
 export SLICK_PROMPT_GIT_STASH_COLOR='#F5A97F'  # Stash count color
 export SLICK_PROMPT_GIT_REMOTE_COLOR='#8BD5CA' # Remote status color
 export SLICK_PROMPT_GIT_UNAME_COLOR='#7C8597'  # Git username color
@@ -288,9 +290,13 @@ Changes in the working tree are shown with the marks `git diff` uses, each kind 
 
 So `~2 -1 ?3` means two modified files, one deleted and three untracked.
 
-There are no brackets. A dim `|` (`SLICK_PROMPT_SEPARATOR_COLOR`) separates up to three groups: the local tree (the changes, a rebase or merge in progress, `staged`, the stash count), the remote (the ahead/behind arrows and a fetch problem), and the elapsed time, which is not about git. For example `~2 ?3 staged 2 | ⇣1 | 1m15s`. A separator only appears between two groups that are both shown, so a repository with one modified file shows just `~1`.
+There are no brackets. A dim `|` (`SLICK_PROMPT_SEPARATOR_COLOR`) separates up to three groups: the local tree (the changes, a rebase or merge in progress, `staged`, stash and linked worktree counts), the remote (the ahead/behind arrows and a fetch problem), and the elapsed time, which is not about git. For example `~2 ?3 staged 2 | ⇣1 | 1m15s`. A separator only appears between two groups that are both shown, so a repository with one modified file shows just `~1`.
 
 `SLICK_PROMPT_GIT_STATUS_STYLE=letters` brings back the previous form, `[M 2 D 1 ?? 3] ⇣1 [staged]`, which plain mode always uses and the classic theme uses by default. `SLICK_PROMPT_GIT_STATUS_COLORS` sets the color of each kind as a `name=color` list (`conflict`, `modified`, `added`, `deleted`, `renamed`, `untracked`).
+
+A repository with one linked worktree shows `1` (`wt:1` in plain mode) in both the main checkout and the linked checkout. The count excludes the main checkout. Run `git worktree list` to see the paths and branches. The classic theme hides the count by default. Set `SLICK_PROMPT_GIT_WORKTREE_SYMBOL="wt:"` for a text label in any theme.
+
+A detached checkout shows ` detached @ a31c42f`. Switching to a branch such as `review-fix` changes the label to ` review-fix`. Both use the configured `SLICK_PROMPT_GIT_BRANCH_SYMBOL`.
 
 #### Default look: Nerd Font and truecolor
 
@@ -308,6 +314,7 @@ Default symbols that need a Nerd Font (v3 or newer):
 | Ansible | `md-ansible` (U+F109A) | `#FF5F5F` |
 | Toolbx | `md-toolbox` (U+F09AC) | `#F4DBD6` |
 | Git branch | `pl-branch` (U+E0A0) | `#A6DA95` |
+| Git linked worktrees | `cod-worktree` (U+EC7E, Nerd Fonts 3.5+) | `#8BD5CA` |
 | Git auth failed | `oct-lock` (U+F456) | `#FF6B6B` |
 | Git remote unreachable | `md-lan-disconnect` (U+F0319) | `#EED49F` |
 | Git ahead / behind | `fa-long_arrow_up` (U+F176) / `fa-long_arrow_down` (U+F175) | `#8BD5CA` |
@@ -345,6 +352,7 @@ export SLICK_PROMPT_GIT_OFFLINE_SYMBOL="⚠"
 export SLICK_PROMPT_GIT_REMOTE_AHEAD="⇡"
 export SLICK_PROMPT_GIT_REMOTE_BEHIND="⇣"
 export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=""
+export SLICK_PROMPT_GIT_WORKTREE_SYMBOL="wt:"
 export SLICK_PROMPT_GIT_STASH_SYMBOL=""   # the classic theme shows no stash count
 export SLICK_PROMPT_EXIT_CODE=0          # nor the exit status
 
@@ -417,11 +425,12 @@ See more examples in [envrc](envrc).
 
 ## Prompt Preview
 
-Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, every kind of working tree change, a stash count, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
+Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, every kind of working tree change, a stash count, linked worktrees, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
 
 ```bash
 just preview
 just preview offline   # Show the Git remote unreachable marker on its own
+just preview worktree  # Show the prompt with two linked worktrees
 just preview-watch
 ```
 
@@ -638,6 +647,7 @@ Symbols made of icon-font glyphs (Nerd Font private-use characters, which is wha
 | Git branch symbol | omitted |
 | Git auth failed / remote unreachable | `auth-failed` / `offline` |
 | Git stash count | `stash:2` |
+| Git linked worktrees | `wt:2` |
 | Git status signs (`~1 ?2`) | the letters form: `[M 1 ?? 2]` |
 | Ahead / behind arrows | the built-in `⇡` / `⇣` |
 | Prompt symbol, root symbol, vi command mode symbol | `$`, `#`, `>` |
