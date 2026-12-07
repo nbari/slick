@@ -1,4 +1,4 @@
-## Unreleased
+## 0.30.0 (2026-12-07)
 
 ### Added
 - Show the configured OpenBao host and port from `BAO_ADDR` or `VAULT_ADDR` with an outline shield (U+F0499).
