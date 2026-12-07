@@ -13,8 +13,6 @@ use std::{
     fmt::Write as _,
     fs,
     path::{Component, Path, PathBuf},
-    process::exit,
-    time::{Duration, SystemTime},
 };
 use uzers::get_current_uid;
 
@@ -281,23 +279,12 @@ fn failed_exit_code(last_return_code: &str) -> Option<u32> {
 }
 
 fn elapsed_from_timestamp(matches: &ArgMatches) -> u64 {
-    let epochtime = matches
-        .get_one("time")
-        .map_or(String::new(), String::clone)
-        .parse::<u64>()
-        .ok()
-        .unwrap_or_else(
-            || match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
-                Ok(now) => now.as_secs(),
-                Err(error) => {
-                    eprintln!("SystemTime before UNIX EPOCH!: {error}");
-                    exit(1)
-                }
-            },
-        );
-
-    let duration = SystemTime::UNIX_EPOCH + Duration::from_secs(epochtime);
-    duration.elapsed().map_or(0, |elapsed| elapsed.as_secs())
+    matches
+        .get_one::<String>("time")
+        .and_then(|time| time.parse::<u64>().ok())
+        .map_or(0, |start| {
+            crate::git::unix_timestamp().saturating_sub(start)
+        })
 }
 
 fn parse_time_elapsed(matches: &ArgMatches) -> u64 {

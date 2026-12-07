@@ -55,6 +55,19 @@ fn test_negative_elapsed_time_shows_no_elapsed() {
 }
 
 #[test]
+fn test_unrepresentable_timestamp_shows_no_elapsed() {
+    let run = |args: &[&str]| {
+        common::slick_command()
+            .args(args)
+            .output()
+            .expect("run slick")
+    };
+    let actual = run(&["prompt", "-t", "18446744073709551615"]);
+    assert!(actual.status.success());
+    assert_eq!(actual.stdout, run(&["prompt", "-e", "0"]).stdout);
+}
+
+#[test]
 fn test_zero_elapsed_time_shows_no_elapsed() {
     let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")
