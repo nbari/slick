@@ -839,6 +839,35 @@ fn render_with_kubeconfig(content: &str, envs: &[(&str, &str)]) -> String {
 }
 
 #[test]
+fn test_short_k8s_marker_skips_reading_the_kubeconfig() {
+    let dir = tempdir().expect("create temp dir");
+    let path = dir.path().join("kubeconfig");
+    fs::write(&path, "current-context: prod\n").expect("write kubeconfig");
+
+    // A past access time makes a read observable even on relatime filesystems.
+    let accessed = std::time::SystemTime::UNIX_EPOCH;
+    fs::File::open(&path)
+        .expect("open kubeconfig")
+        .set_times(fs::FileTimes::new().set_accessed(accessed))
+        .expect("set access time");
+    let output = common::slick_command()
+        .arg("prompt")
+        .env("KUBECONFIG", &path)
+        .env("SLICK_PROMPT_SHORT_CONTEXT", "1")
+        .env("SLICK_PROMPT_PLAIN", "1")
+        .output()
+        .expect("render compact prompt");
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("(k8s)"));
+    assert_eq!(
+        fs::metadata(&path)
+            .and_then(|m| m.accessed())
+            .expect("read access time"),
+        accessed
+    );
+}
+
+#[test]
 fn test_k8s_marker_shows_the_current_context() {
     let kubeconfig =
         "apiVersion: v1\ncurrent-context: uk-dev-01-api.example.ts.net\nkind: Config\n";

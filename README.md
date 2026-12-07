@@ -542,6 +542,8 @@ export SLICK_PROMPT_BAO_SYMBOL="󰒙"    # Outline shield (U+F0499). Set to "" f
 
 Slick shows a Kubernetes marker when `KUBECONFIG` is set. Nothing is shown when it is unset, even if `~/.kube/config` exists.
 
+With `SLICK_PROMPT_SHORT_CONTEXT=1`, a nonempty `KUBECONFIG` displays the compact marker without opening any of the listed files.
+
 The marker shows the current context, the one `kubectl config current-context` prints: the `current-context` of the first file listed in `KUBECONFIG` that sets one. Slick reads that line from the file itself and never runs `kubectl`, so the prompt stays fast. Long names are shortened: a name is cut at its first dot, and an EKS ARN shows only its cluster name.
 
 | Current context | Shown as |

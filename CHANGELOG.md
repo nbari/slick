@@ -6,6 +6,7 @@
 - `just preview offline` shows the Git remote unreachable marker using your current prompt settings.
 
 ### Changed
+- Skip kubeconfig file reads when `SLICK_PROMPT_SHORT_CONTEXT=1` displays only the Kubernetes marker.
 - Start the async runtime only for `slick precmd` to reduce prompt rendering latency.
 - The default theme uses rosewater (`#F4DBD6`) for Toolbx and mint (`#7EE6C3`) for OpenBao.
 - Running `just` formats the code, runs Clippy and the full test suite, then lists the available recipes.

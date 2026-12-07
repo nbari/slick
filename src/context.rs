@@ -896,11 +896,12 @@ fn get_k8s_label_from_kubeconfig(kubeconfig: &str, full_context: bool) -> Option
     Some(kubeconfig_file_label(first, first_missing))
 }
 
-fn get_k8s_label() -> Option<String> {
-    get_k8s_label_from_kubeconfig(
-        &get_env_var("KUBECONFIG"),
-        get_env("SLICK_PROMPT_K8S_FULL_CONTEXT") == "1",
-    )
+fn get_k8s_label(short: bool) -> Option<String> {
+    let kubeconfig = get_env_var("KUBECONFIG");
+    if short {
+        return (!kubeconfig.is_empty()).then(|| "k8s".to_owned());
+    }
+    get_k8s_label_from_kubeconfig(&kubeconfig, get_env("SLICK_PROMPT_K8S_FULL_CONTEXT") == "1")
 }
 
 /// Ansible label from the environment: `ansible <inventory>` when
@@ -1001,7 +1002,7 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         });
     }
 
-    if let Some(k8s_label) = get_k8s_label() {
+    if let Some(k8s_label) = get_k8s_label(short) {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_K8S_COLOR").to_string(),
             text: format_symbol_marker(
