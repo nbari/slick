@@ -651,6 +651,15 @@ fn test_k8s_marker_rejects_second_document_after_list() {
 }
 
 #[test]
+fn test_k8s_marker_reads_json_after_whitespace() {
+    let prompt = render_with_kubeconfig(
+        " \r\n  {\"current-context\":\"dev\"}",
+        &[("SLICK_PROMPT_K8S_SYMBOL", "")],
+    );
+    assert!(prompt.contains("(k8s dev)"), "{prompt}");
+}
+
+#[test]
 fn test_k8s_marker_renders_kubeconfig_basename_before_path() {
     let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")

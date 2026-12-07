@@ -728,7 +728,10 @@ fn parse_current_context(kubeconfig: &str) -> KubeconfigContext {
         |character: char| character.is_control() && !matches!(character, '\n' | '\r' | '\t');
     if document.chars().any(control) {
         KubeconfigContext::Unknown
-    } else if document.starts_with('{') {
+    } else if document
+        .trim_start_matches([' ', '\r', '\n'])
+        .starts_with('{')
+    {
         parse_json_current_context(document)
     } else {
         parse_yaml_current_context(document)
@@ -1398,6 +1401,7 @@ mod tests {
                 found("dev"),
             ),
             ("---\ncurrent-context: dev\n", found("dev")),
+            (" \r\n  {\"current-context\":\"dev\"}", found("dev")),
             ("current-context: \"quoted name\"\n", found("quoted name")),
             ("current-context: 'single'  # note\n", found("single")),
             ("current-context: dev # the dev cluster\n", found("dev")),
@@ -1561,7 +1565,7 @@ mod tests {
             "current-context: real\nx:\n  y: !!str \"open\ncurrent-context: fake #\"\n",
             "current-context: real\nx:\n  \"k\": {a: [1,\ncurrent-context: fake\n  ]}\n",
             "current-context: real\nx:\n\ty: \"open\ncurrent-context: fake #\"\n",
-            // Whitespace before JSON, a control character, a name in
+            // Tab indentation before JSON, a control character, a name in
             // whitespace that is not YAML's.
             " \r\n\t{\"current-context\":\"real\"}",
             "# bell \u{7}\ncurrent-context: dev\n",
