@@ -6,6 +6,7 @@
 - `just preview offline` shows the Git remote unreachable marker using your current prompt settings.
 
 ### Changed
+- Skip reading kubeconfig files whose reported size exceeds the 1 MiB limit.
 - Read symbol and color defaults once per preview session, including `just preview-watch`.
 - Skip kubeconfig file reads when `SLICK_PROMPT_SHORT_CONTEXT=1` displays only the Kubernetes marker.
 - Start the async runtime only for `slick precmd` to reduce prompt rendering latency.

@@ -773,30 +773,29 @@ fn parse_current_context(kubeconfig: &str) -> KubeconfigContext {
     }
 }
 
-/// Opens `path` only if it is a regular file, without ever blocking: a FIFO
-/// or a device named in `KUBECONFIG` must not hang the prompt.
-fn open_regular_file(path: &Path) -> std::io::Result<fs::File> {
+/// Open without waiting on a FIFO and check the file type and size on the open handle.
+fn open_kubeconfig(path: &Path) -> std::io::Result<(fs::File, usize)> {
     let mut options = fs::OpenOptions::new();
     options.read(true).custom_flags(libc::O_NONBLOCK);
     let file = options.open(path)?;
-    if file.metadata()?.is_file() {
-        Ok(file)
-    } else {
-        Err(std::io::ErrorKind::InvalidInput.into())
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.len() > KUBECONFIG_MAX_BYTES {
+        return Err(std::io::ErrorKind::InvalidInput.into());
     }
+    let len = usize::try_from(metadata.len()).map_err(|_| std::io::ErrorKind::InvalidInput)?;
+    Ok((file, len))
 }
 
 fn kubeconfig_context(path: &str) -> KubeconfigContext {
-    let file = match open_regular_file(Path::new(path)) {
-        Ok(file) => file,
+    let (file, len) = match open_kubeconfig(Path::new(path)) {
+        Ok(opened) => opened,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return KubeconfigContext::Missing;
         }
         Err(_) => return KubeconfigContext::Unknown,
     };
-    // One byte past the limit tells a file of exactly the limit from a larger
-    // one, which is never searched: its end, and so the last key, is unseen.
-    let mut content = Vec::new();
+    // Keep the read bounded if the file grows or its reported size is inaccurate.
+    let mut content = Vec::with_capacity(len + 1);
     let read = file
         .take(KUBECONFIG_MAX_BYTES.saturating_add(1))
         .read_to_end(&mut content);
@@ -1727,6 +1726,22 @@ mod tests {
             get_k8s_label_from_kubeconfig(&format!("{without}:{missing}"), false),
             Some("k8s no-context".to_string())
         );
+    }
+
+    #[test]
+    fn test_kubeconfig_size_limit_before_reading() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("config");
+        let mut content = b"current-context: prod\n#".to_vec();
+        content.resize(usize::try_from(KUBECONFIG_MAX_BYTES).expect("fits"), b'x');
+        fs::write(&path, &content).expect("write exact limit");
+        let label = || get_k8s_label_from_kubeconfig(path.to_str().expect("UTF-8 path"), false);
+        assert_eq!(label().as_deref(), Some("k8s prod"));
+
+        content.push(b'x');
+        fs::write(&path, content).expect("write one byte over");
+        assert!(super::open_kubeconfig(&path).is_err());
+        assert_eq!(label().as_deref(), Some("k8s config"));
     }
 
     #[test]
