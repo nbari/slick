@@ -36,8 +36,8 @@ const AUTH_FAILURE_PATTERNS: [&str; 6] = [
 ///
 /// The fetch runs after the prompt is already on screen, so this deadline does not
 /// delay the prompt; it only bounds how long the background process may linger.
-fn git_fetch_timeout() -> Duration {
-    get_env("SLICK_PROMPT_GIT_FETCH_TIMEOUT")
+fn git_fetch_timeout(setting: &str) -> Duration {
+    setting
         .parse::<u64>()
         .map_or_else(
             |_| Duration::from_secs(DEFAULT_GIT_FETCH_TIMEOUT_SECS),
@@ -308,7 +308,8 @@ pub async fn render() {
                 }
 
                 let command = git_fetch_command(OsStr::new("git"), &fetch_path);
-                run_git_fetch(command, cache_path.as_deref(), git_fetch_timeout()).await
+                let deadline = git_fetch_timeout(get_env("SLICK_PROMPT_GIT_FETCH_TIMEOUT"));
+                run_git_fetch(command, cache_path.as_deref(), deadline).await
             }))
         };
 
@@ -598,10 +599,9 @@ mod tests {
 
     #[test]
     fn test_git_fetch_timeout_defaults_to_five_seconds() {
-        // SLICK_PROMPT_GIT_FETCH_TIMEOUT is unset in the test environment, so the
-        // cached default applies.
+        assert_eq!(git_fetch_timeout("7"), Duration::from_secs(7));
         assert_eq!(
-            git_fetch_timeout(),
+            git_fetch_timeout(""),
             Duration::from_secs(DEFAULT_GIT_FETCH_TIMEOUT_SECS)
         );
     }
