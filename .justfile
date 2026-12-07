@@ -1,4 +1,5 @@
-default:
+# Format the code, run the full test suite, and list the recipes
+default: fmt test
   @just --list
 
 import '.justfiles/release.just'
@@ -43,7 +44,7 @@ check: clippy
 
 # Format code
 fmt:
-  cargo fmt
+  cargo fmt --all
 
 # Preview prompt contexts with current SLICK_PROMPT_* settings
 preview mode="once":
