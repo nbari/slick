@@ -43,8 +43,17 @@ STUB
     git add .
     git -c user.name=Test -c user.email=test@example.org commit -qm initial --no-gpg-sign
     git remote add origin "$repo"
-    if PHASE=$phase EDITOR_REPO=$repo PATH="$repo/bin:$PATH" just bump; then exit 1; fi
-    [[ "$(git show :CHANGELOG.md)" == staged ]]
-    [[ "$(cat CHANGELOG.md)" == $'staged\nunstaged' ]]
-    git diff --exit-code HEAD -- Cargo.toml Cargo.lock
+    log="$temp/$phase.log"
+    if PHASE=$phase EDITOR_REPO=$repo PATH="$repo/bin:$PATH" just bump >"$log" 2>&1; then
+        cat "$log" >&2
+        echo "Expected the $phase test gate to reject the bump" >&2
+        exit 1
+    fi
+    if [[ "$(git show :CHANGELOG.md)" != staged || "$(cat CHANGELOG.md)" != $'staged\nunstaged' ]] ||
+        ! git diff --exit-code HEAD -- Cargo.toml Cargo.lock; then
+        cat "$log" >&2
+        echo "The failed $phase test gate did not preserve the expected files" >&2
+        exit 1
+    fi
+    echo "Passed: failed $phase gate preserved the staged and unstaged changes"
 done
