@@ -19,7 +19,12 @@ fn test_short_path_preserves_non_utf8_directory() {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
     let home = tempdir().expect("home");
     let dir = home.path().join(OsStr::from_bytes(b"bad\xff"));
-    fs::create_dir(&dir).expect("create directory");
+    match fs::create_dir(&dir) {
+        Ok(()) => {}
+        // Some filesystems only accept Unicode filenames.
+        Err(error) if matches!(error.raw_os_error(), Some(libc::EILSEQ | libc::EINVAL)) => return,
+        Err(error) => panic!("create non-UTF-8 test directory: {error}"),
+    }
     let output = common::slick_command()
         .arg("prompt")
         .current_dir(dir)

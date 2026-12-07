@@ -1008,9 +1008,17 @@ mod tests {
     }
 
     #[test]
-    fn test_compact_path_outside_home_preserves_non_utf8_directory() {
+    fn test_compact_path_preserves_non_utf8_directory() {
         use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
         let path = Path::new(OsStr::from_bytes(b"/data/bad\xff"));
+        assert_eq!(
+            compact_path(
+                path,
+                Some(Path::new("/data")),
+                PromptLiteralEncoding::Backslash
+            ),
+            "~/bad�"
+        );
         assert_eq!(
             compact_path(path, None, PromptLiteralEncoding::Backslash),
             "/d/bad�"
