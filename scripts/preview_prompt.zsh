@@ -62,6 +62,19 @@ is_classic_theme() {
   [[ $theme == (#i)classic ]]
 }
 
+typeset -A PREVIEW_DEFAULTS
+
+load_preview_defaults() {
+  local help_text line
+  local pattern='^[[:space:]]*(SLICK_PROMPT_[A-Z0-9_]+)="?([^"[:space:]]*)'
+  help_text=$("$SLICK_BIN" prompt --help)
+  for line in "${(@f)help_text}"; do
+    if [[ $line =~ $pattern ]]; then
+      PREVIEW_DEFAULTS[$match[1]]=$match[2]
+    fi
+  done
+}
+
 # setting <NAME>: the value slick uses for SLICK_PROMPT_<NAME>: the caller's
 # when it is set (even to nothing), otherwise the built-in default.
 setting() {
@@ -71,7 +84,7 @@ setting() {
   elif is_classic_theme && [[ -n ${CLASSIC[$1]+set} ]]; then
     print -rn -- "$CLASSIC[$1]"
   else
-    "$SLICK_BIN" prompt --help | sed -n "s/^ *$name=\"\{0,1\}\([^ \"]*\).*/\1/p"
+    print -rn -- "${PREVIEW_DEFAULTS[$name]-}"
   fi
 }
 
@@ -440,6 +453,9 @@ main() {
     return
   fi
   setup_toolbox_fixture
+  if ! is_classic_theme; then
+    load_preview_defaults
+  fi
   init_data
 
   if [[ "$mode" == --watch ]]; then
