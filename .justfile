@@ -15,6 +15,7 @@ test: clippy fmt-check build
     cargo test
     ./test.sh
     bash tests/bump_regression.sh
+    bash tests/release_develop_regression.sh
 
 # Verify formatting without modifying source files
 fmt-check:

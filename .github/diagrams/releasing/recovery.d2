@@ -33,7 +33,7 @@ bump: "Fix on sandbox\nBump as the last commit" {
 qualify: "Push the candidate and wait for sandbox CI OK\nFast-forward develop to that SHA and push\nWait for develop CI OK and run just release" {
   class: step
 }
-verify: "Verify Release success,\ntag SHA, and develop CI" {
+verify: "Run just release again\nIt checks the Release run and develop CI" {
   class: step
 }
 push: "Fast-forward main\nto the released SHA" {

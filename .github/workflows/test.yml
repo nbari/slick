@@ -63,6 +63,9 @@ jobs:
       - name: Test shell integration
         run: ./test.sh
 
+      - name: Test release recovery
+        run: bash tests/release_develop_regression.sh
+
   test:
     name: Test
     strategy:

@@ -12,11 +12,11 @@ recipe -> ci: Require CI OK for that SHA
 ci -> recipe: CI OK passed {
   style.stroke-dash: 5
 }
-recipe -> workflow: Dispatch with expected SHA
+recipe -> workflow: Find the Release run or dispatch with expected SHA
 workflow -> recipe: Return run ID {
   style.stroke-dash: 5
 }
-recipe -> workflow: Follow the returned run ID
+recipe -> workflow: Follow the selected run ID
 workflow -> workflow: Guard, build, and verify draft
 workflow -> workflow: Publish release and tag
 workflow -> workflow: Verify assets and publish or verify the crate

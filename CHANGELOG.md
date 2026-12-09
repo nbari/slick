@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixed
+
+- Keep following Release runs through temporary GitHub read errors. Rerunning `just release` reuses an active or successful run for the same `develop` commit before advancing `main`.
+
 ## 0.32.0 (2026-12-09)
 
 ### Added
