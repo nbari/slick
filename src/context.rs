@@ -97,20 +97,55 @@ fn get_toolbox_name() -> Option<String> {
     get_toolbox_name_from_paths(&toolbox_env_path(), &container_env_path())
 }
 
-fn get_devpod_name_from_env_vars(devpod: &str, workspace_id: &str) -> Option<String> {
-    if devpod.is_empty() {
+fn get_pod_workspace_from_env_vars(
+    active: &str,
+    workspace_id: &str,
+    fallback: &str,
+) -> Option<String> {
+    if active.is_empty() {
         return None;
     }
 
-    if workspace_id.is_empty() {
-        Some("devpod".to_string())
+    let name = if workspace_id.is_empty() {
+        fallback
     } else {
-        Some(workspace_id.to_string())
-    }
+        workspace_id
+    };
+    Some(name.to_string())
 }
 
 fn get_devpod_name() -> Option<String> {
-    get_devpod_name_from_env_vars(&get_env_var("DEVPOD"), &get_env_var("DEVPOD_WORKSPACE_ID"))
+    get_pod_workspace_from_env_vars(
+        &get_env_var("DEVPOD"),
+        &get_env_var("DEVPOD_WORKSPACE_ID"),
+        "devpod",
+    )
+}
+
+fn sshpod_marker(short: bool) -> Option<ContextMarker> {
+    let name = get_pod_workspace_from_env_vars(
+        &get_env_var("SSHPOD"),
+        &get_env_var("SSHPOD_WORKSPACE_ID"),
+        "",
+    )?;
+    let label = if name.is_empty() {
+        "sshpod".to_string()
+    } else {
+        format!("sshpod {name}")
+    };
+    let color = match get_env("SLICK_PROMPT_SSHPOD_COLOR") {
+        "gradient" if short || name.is_empty() || text_symbols_enabled() => "#2DD4BF",
+        color => color,
+    };
+    Some(ContextMarker {
+        color: color.to_string(),
+        text: format_symbol_marker(
+            readable_symbol(get_env("SLICK_PROMPT_SSHPOD_SYMBOL"), ""),
+            "sshpod",
+            &label,
+            short,
+        ),
+    })
 }
 
 fn strip_pipenv_hash_suffix(name: &str) -> &str {
@@ -965,17 +1000,19 @@ pub fn collect_context_markers(short: bool) -> Vec<ContextMarker> {
         });
     }
 
-    if let Some(devpod_name) = get_devpod_name() {
+    if let Some(name) = get_devpod_name() {
         markers.push(ContextMarker {
             color: get_env("SLICK_PROMPT_DEVPOD_COLOR").to_string(),
             text: format_named_marker(
                 get_env("SLICK_PROMPT_DEVPOD_SYMBOL"),
                 "devpod",
-                &devpod_name,
+                &name,
                 short,
             ),
         });
     }
+
+    markers.extend(sshpod_marker(short));
 
     if let Some(aws_label) = get_aws_label() {
         markers.push(ContextMarker {
@@ -1045,8 +1082,8 @@ mod tests {
 
     use super::{
         K8S_CONTEXT_MAX_LEN, KUBECONFIG_MAX_BYTES, KubeconfigContext, display_k8s_context,
-        format_context_marker, get_aws_label_from_env_vars, get_devpod_name_from_env_vars,
-        get_k8s_label_from_kubeconfig, get_toolbox_name_from_paths, parse_current_context,
+        format_context_marker, get_aws_label_from_env_vars, get_k8s_label_from_kubeconfig,
+        get_pod_workspace_from_env_vars, get_toolbox_name_from_paths, parse_current_context,
         parse_pyenv_name, parse_toolbox_name, parse_virtual_env_name, strip_pipenv_hash_suffix,
     };
     use super::{
@@ -1339,24 +1376,18 @@ mod tests {
     }
 
     #[test]
-    fn test_get_devpod_name_returns_workspace_id() {
-        assert_eq!(
-            get_devpod_name_from_env_vars("true", "hfile"),
-            Some("hfile".to_string())
-        );
-    }
-
-    #[test]
-    fn test_get_devpod_name_falls_back_to_devpod() {
-        assert_eq!(
-            get_devpod_name_from_env_vars("true", ""),
-            Some("devpod".to_string())
-        );
-    }
-
-    #[test]
-    fn test_get_devpod_name_returns_none_when_unset() {
-        assert_eq!(get_devpod_name_from_env_vars("", "hfile"), None);
+    fn test_get_pod_workspace_uses_id_or_fallback_when_active() {
+        for fallback in ["devpod", ""] {
+            assert_eq!(
+                get_pod_workspace_from_env_vars("true", "hfile", fallback),
+                Some("hfile".to_string())
+            );
+            assert_eq!(
+                get_pod_workspace_from_env_vars("true", "", fallback),
+                Some(fallback.to_string())
+            );
+            assert_eq!(get_pod_workspace_from_env_vars("", "hfile", fallback), None);
+        }
     }
 
     #[test]

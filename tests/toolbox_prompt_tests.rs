@@ -343,6 +343,77 @@ fn test_devpod_marker_uses_custom_symbol_and_color() {
 }
 
 #[test]
+fn test_sshpod_uses_its_own_marker() {
+    let render = |settings: &[(&str, &str)]| {
+        let output = common::slick_command()
+            .arg("prompt")
+            .envs(settings.iter().copied())
+            .output()
+            .expect("render workspace marker");
+        assert!(output.status.success());
+        String::from_utf8(output.stdout).expect("UTF-8 prompt")
+    };
+    let sshpod = ("SSHPOD", "true");
+    let workspace = ("SSHPOD_WORKSPACE_ID", "demo");
+    let prompt = render(&[
+        sshpod,
+        workspace,
+        ("DEVPOD_WORKSPACE_ID", "hfile"),
+        ("SLICK_PROMPT_DEVPOD_SYMBOL", "📦"),
+        ("SLICK_PROMPT_DEVPOD_COLOR", "42"),
+    ]);
+    let marker = prompt
+        .find("%F{#818CF8}(%F{#7596F0}\u{f8000}")
+        .expect("workspace marker");
+    let path = prompt.find("%~").expect("path marker");
+    assert!(marker < path);
+    assert!(prompt.contains("%F{#2DD4BF}) "));
+    let prompt = render(&[
+        sshpod,
+        workspace,
+        ("SLICK_PROMPT_SSHPOD_SYMBOL", "🧪"),
+        ("SLICK_PROMPT_SSHPOD_COLOR", "42"),
+    ]);
+    assert!(prompt.contains("%F{42}(🧪 demo) "));
+    assert!(render(&[sshpod, workspace, ("SLICK_PROMPT_PLAIN", "1")]).contains("(sshpod demo)"));
+    assert!(
+        render(&[sshpod, workspace, ("SLICK_PROMPT_THEME", "classic")])
+            .contains("%F{7}(sshpod demo) ")
+    );
+    assert!(
+        render(&[
+            sshpod,
+            workspace,
+            ("SLICK_PROMPT_SSHPOD_SYMBOL", ""),
+            ("SLICK_PROMPT_SSHPOD_COLOR", "#2DD4BF"),
+        ])
+        .contains("%F{#2DD4BF}(sshpod demo)")
+    );
+    assert!(
+        render(&[sshpod, workspace, ("SLICK_PROMPT_SHORT_CONTEXT", "1")]).contains("(\u{f8000})")
+    );
+    assert!(render(&[sshpod]).contains("(\u{f8000})"));
+    assert!(render(&[sshpod, workspace, ("SLICK_PROMPT_SSHPOD_SYMBOL", "")]).contains(""));
+    assert!(render(&[sshpod, ("SLICK_PROMPT_PLAIN", "1")]).contains("(sshpod)"));
+    assert!(!render(&[workspace]).contains('\u{f8000}'));
+    let prompt = render(&[
+        sshpod,
+        workspace,
+        ("DEVPOD", "true"),
+        ("DEVPOD_WORKSPACE_ID", "hfile"),
+    ]);
+    assert!(prompt.contains("%F{#B4A7FF}( hfile) %F{#818CF8}("));
+    let prompt = render(&[
+        sshpod,
+        ("SSHPOD_WORKSPACE_ID", "cafe\u{301}%"),
+        ("SLICK_PROMPT_SSHPOD_SYMBOL", "👩‍💻"),
+    ]);
+    assert!(prompt.contains("👩‍💻"));
+    assert!(prompt.contains("e\u{301}"));
+    assert!(prompt.contains("%%%F{#2DD4BF})"));
+}
+
+#[test]
 fn test_devpod_marker_precedes_virtual_env_marker() {
     let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")

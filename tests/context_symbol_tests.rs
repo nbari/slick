@@ -192,6 +192,7 @@ fn test_every_context_marker_documents_a_color_and_symbol_pair() {
         "DEVPOD",
         "K8S",
         "PYTHON_ENV",
+        "SSHPOD",
         "TOOLBOX",
     ] {
         for suffix in ["COLOR", "SYMBOL"] {

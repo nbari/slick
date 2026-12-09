@@ -14,6 +14,7 @@ use std::{
     fs,
     path::{Component, Path, PathBuf},
 };
+use unicode_segmentation::UnicodeSegmentation as _;
 use uzers::get_current_uid;
 
 #[derive(Serialize, Deserialize, Debug, Default)]
@@ -74,12 +75,31 @@ fn append_identity_prefix(prompt: &mut String, is_root_user: bool, is_remote_use
 fn append_context_markers(prompt: &mut String, encoding: PromptLiteralEncoding) {
     let short = get_env("SLICK_PROMPT_SHORT_CONTEXT") == "1";
     for marker in collect_context_markers(short) {
-        let _ = write!(
-            prompt,
-            "%F{{{}}}{} ",
-            marker.color,
-            escape_prompt_literal(&marker.text, encoding)
-        );
+        if marker.color == "gradient" {
+            append_sshpod_gradient(prompt, &marker.text, encoding);
+        } else {
+            let _ = write!(
+                prompt,
+                "%F{{{}}}{}",
+                marker.color,
+                escape_prompt_literal(&marker.text, encoding)
+            );
+        }
+        prompt.push(' ');
+    }
+}
+
+fn append_sshpod_gradient(prompt: &mut String, text: &str, encoding: PromptLiteralEncoding) {
+    let graphemes = text.graphemes(true);
+    let last = graphemes.clone().count().saturating_sub(1).max(1);
+    for (position, grapheme) in graphemes.enumerate() {
+        let interpolate =
+            |start, end| (start * (last - position) + end * position + last / 2) / last;
+        let red = interpolate(0x81, 0x2D);
+        let green = interpolate(0x8C, 0xD4);
+        let blue = interpolate(0xF8, 0xBF);
+        let escaped = escape_prompt_literal(grapheme, encoding);
+        let _ = write!(prompt, "%F{{#{red:02X}{green:02X}{blue:02X}}}{escaped}");
     }
 }
 

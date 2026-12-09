@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Adapted from the SSHPod logo. Copyright (c) 2026, sshpod. BSD-3-Clause. -->
+  <path d="M64 4 116 34 116 94 64 124 12 94 12 34Z
+           M64 13 20 39 20 89 64 115 108 89 108 39Z"/>
+  <path d="M40 43 66 64 40 85 33 76 47 64 33 52Z
+           M65 73H90V84H65Z"/>
+</svg>

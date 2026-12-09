@@ -50,13 +50,14 @@ const AMBIENT_VARS: [&str; 13] = [
     "TOOLBOX_PATH",
     "container",
 ];
-const AMBIENT_PREFIXES: [&str; 8] = [
+const AMBIENT_PREFIXES: [&str; 9] = [
     "SLICK_PROMPT_",
     "SLICK_PREVIEW_",
     "SLICK_TEST_",
     "AWS_",
     "ANSIBLE_",
     "DEVPOD",
+    "SSHPOD",
     "PIPENV_",
     "CODEX_",
 ];

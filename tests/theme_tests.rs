@@ -297,6 +297,17 @@ fn test_preview_script_renders_every_section() {
         }
         // The rendered prompts themselves, not only their headings.
         let text = strip_ansi(&stdout);
+        let sshpod_prompt = text
+            .split_once("SSHPod\n")
+            .and_then(|(_, rest)| rest.lines().next())
+            .expect("SSHPod preview");
+        let sshpod_marker = if theme.is_empty() {
+            "(\u{f8000} demo)"
+        } else {
+            "(sshpod demo)"
+        };
+        assert!(sshpod_prompt.contains(sshpod_marker), "{sshpod_prompt}");
+        assert!(!text.contains("SSHPod (Terminal Hexagon)"));
         let worktree_prompt = text
             .split_once("Linked worktrees (2)\n")
             .and_then(|(_, rest)| rest.lines().next())
@@ -354,6 +365,44 @@ fn test_preview_script_renders_every_section() {
             "the symbol list is shown for the default theme only"
         );
     }
+}
+
+#[test]
+fn test_sshpod_hexagon_preview_renders_the_supplied_glyph_after_the_legend() {
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/preview_prompt.zsh");
+    let glyph = "\u{e000}";
+    let output = common::slick_command_env(std::process::Command::new("zsh"))
+        .args(["-df", script])
+        .env("SLICK_PREVIEW_BIN", env!("CARGO_BIN_EXE_slick"))
+        .env("SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL", glyph)
+        .env("SLICK_PROMPT_PLAIN", "1")
+        .output()
+        .expect("zsh should run the preview script");
+    assert!(output.status.success());
+    let text = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    let (examples, prompt) = text
+        .split_once("SSHPod (Terminal Hexagon)\n")
+        .expect("hexagon preview");
+    assert!(examples.contains("Symbols\n"));
+    assert!(!examples.contains(glyph));
+    assert!(prompt.starts_with(&format!("({glyph} demo)")), "{prompt}");
+}
+
+#[test]
+fn test_fonts_preview_compares_the_sshpod_glyphs() {
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/preview_prompt.zsh");
+    let output = common::slick_command_env(std::process::Command::new("zsh"))
+        .args(["-df", script, "fonts"])
+        .env("SLICK_PREVIEW_BIN", env!("CARGO_BIN_EXE_slick"))
+        .env("SLICK_PREVIEW_SSHPOD_NAME", "workspace")
+        .env("SLICK_PROMPT_PLAIN", "1")
+        .output()
+        .expect("run the fonts preview");
+    assert!(output.status.success());
+    let text = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    assert!(text.starts_with("SSHPod (Octicons terminal)\n( workspace)"));
+    assert!(text.contains("SSHPod (Terminal Hexagon)\n(\u{f8000} workspace)"));
+    assert!(!text.contains("Prompt Preview"));
 }
 
 #[test]

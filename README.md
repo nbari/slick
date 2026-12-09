@@ -173,6 +173,7 @@ export SLICK_PROMPT_PATH_COLOR=blue
 export SLICK_PROMPT_SYMBOL_COLOR=magenta
 export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B'
 export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF'
+export SLICK_PROMPT_SSHPOD_COLOR='#2DD4BF'
 export SLICK_PROMPT_AWS_COLOR='#FF9900'
 export SLICK_PROMPT_K8S_COLOR='#5B8DEF'
 
@@ -220,6 +221,7 @@ export SLICK_PROMPT_GIT_OFFLINE_SYMBOL=$'\U000F0319'  # Git remote unreachable s
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL=$'\ue0a0'  # Default; set to "" to disable
 export SLICK_PROMPT_TOOLBOX_SYMBOL=$'\U000F09AC'  # Toolbx marker symbol
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'          # DevPod marker symbol
+export SLICK_PROMPT_SSHPOD_SYMBOL=$'\U000F8000'      # SSHPod Icons hexagon
 export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'    # Shown before the elapsed time ("" = none)
 export SLICK_PROMPT_GIT_WORKTREE_SYMBOL=$'\uec7e'      # Prefix for the linked worktree count ("" hides it)
 export SLICK_PROMPT_GIT_STASH_SYMBOL=$'\uf51e'       # Shown before the number of stashes ("" = no count)
@@ -233,11 +235,12 @@ export SLICK_PROMPT_PYTHON_ENV_SYMBOL=$'\U000F0320' # Virtualenv/pyenv symbol ("
 #### Colors
 ```bash
 # Colors can be named (red, blue, etc.), numbers (0-255),
-# or #RRGGBB hex values on truecolor terminals. The defaults are hex.
+# or #RRGGBB hex values on truecolor terminals.
 export SLICK_PROMPT_AGENT_COLOR='#A9B1D6'      # Coding-agent marker color
 export SLICK_PROMPT_AWS_COLOR='#FF9900'        # AWS marker color
 export SLICK_PROMPT_ERROR_COLOR='#FF6B6B'      # Error message color
 export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF'     # DevPod marker color
+export SLICK_PROMPT_SSHPOD_COLOR=gradient     # SSHPod marker colors
 export SLICK_PROMPT_K8S_COLOR='#5B8DEF'        # Kubernetes marker color
 export SLICK_PROMPT_ANSIBLE_COLOR='#FF5F5F'    # Ansible marker color
 export SLICK_PROMPT_PATH_COLOR='#7DBFE8'       # Directory path color
@@ -302,11 +305,12 @@ A detached checkout shows ` detached @ a31c42f`. Switching to a branch such a
 
 Out of the box slick uses [Nerd Font](https://www.nerdfonts.com/) glyphs and a pastel truecolor (`#RRGGBB`) palette tuned for dark backgrounds.
 
-Default symbols that need a Nerd Font (v3 or newer):
+Default prompt icons and their colors:
 
 | Marker | Default symbol | Default color |
 |---|---|---|
 | DevPod | `oct-package` (U+F487) | `#B4A7FF` |
+| SSHPod | [SSHPod Icons hexagon](#sshpod-icons-font) (U+F8000) | `#818CF8` → `#2DD4BF` |
 | Kubernetes | `md-kubernetes` (U+F10FE) | `#5B8DEF` |
 | AWS | `md-aws` (U+F0E0F) | `#FF9900` |
 | OpenBao / Vault | `md-shield-outline` (U+F0499) | `#7EE6C3` |
@@ -324,7 +328,7 @@ AWS and Python use their brand colors; DevPod purple, Kubernetes blue and Ansibl
 
 These defaults assume three things about your terminal:
 
-- **A Nerd Font.** Without one the symbols render as empty boxes.
+- **A Nerd Font.** Most icons need Nerd Fonts v3 or newer. The default SSHPod hexagon uses its own font.
 - **Truecolor (24-bit) support.** Ghostty, Alacritty, kitty, foot, WezTerm and iTerm2 have it. On a terminal without it, zsh may show the wrong color or none.
 - **A dark background.** Hex colors are fixed and do not follow your terminal theme, so the pale defaults are hard to read on a light theme.
 
@@ -345,6 +349,7 @@ export SLICK_PROMPT_AWS_SYMBOL="☁"
 export SLICK_PROMPT_PYTHON_ENV_SYMBOL="🐍"
 export SLICK_PROMPT_ANSIBLE_SYMBOL="🅰"
 export SLICK_PROMPT_DEVPOD_SYMBOL="📦"
+export SLICK_PROMPT_SSHPOD_SYMBOL=""
 export SLICK_PROMPT_TOOLBOX_SYMBOL="▣"
 export SLICK_PROMPT_GIT_BRANCH_SYMBOL=""
 export SLICK_PROMPT_GIT_AUTH_SYMBOL="🔒"
@@ -363,6 +368,7 @@ export SLICK_PROMPT_K8S_COLOR=33
 export SLICK_PROMPT_PYTHON_ENV_COLOR=220
 export SLICK_PROMPT_ANSIBLE_COLOR=160
 export SLICK_PROMPT_DEVPOD_COLOR=147
+export SLICK_PROMPT_SSHPOD_COLOR=44
 export SLICK_PROMPT_TOOLBOX_COLOR=3
 export SLICK_PROMPT_PATH_COLOR=74
 export SLICK_PROMPT_SYMBOL_COLOR=5
@@ -425,14 +431,17 @@ See more examples in [envrc](envrc).
 
 ## Prompt Preview
 
-Use the preview helper to render the prompt with simulated Toolbx, DevPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, every kind of working tree change, a stash count, linked worktrees, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
+Use the preview helper to render the prompt with simulated Toolbx, DevPod, SSHPod, AWS, Kubernetes, Ansible, Python and coding-agent contexts while keeping your current `SLICK_PROMPT_*` settings. It also shows the main branch, staged changes during a rebase, every kind of working tree change, a stash count, linked worktrees, a failed command with its exit status, vi command mode, a slow command, the git remote markers, the short context form, the classic theme and plain mode, and ends with a list of every symbol in its color:
 
 ```bash
 just preview
 just preview offline   # Show the Git remote unreachable marker on its own
 just preview worktree  # Show the prompt with two linked worktrees
+just preview fonts     # Compare the SSHPod glyphs
 just preview-watch
 ```
+
+Set `SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL` to a character from your terminal font to add an SSHPod example after the symbol list. The [SSHPod Icons font](#sshpod-icons-font) provides the default hexagon at U+F8000.
 
 Optional overrides let you tune the sample names and branch data, including dedicated AWS profile/region and multi-kubeconfig previews:
 
@@ -441,6 +450,7 @@ SLICK_PREVIEW_BRANCH=main \
 SLICK_PREVIEW_STATUS="M 2" \
 SLICK_PREVIEW_TOOLBOX_NAME=toolbox \
 SLICK_PREVIEW_DEVPOD_NAME=workspace \
+SLICK_PREVIEW_SSHPOD_NAME=demo \
 SLICK_PREVIEW_AWS_PROFILE=prod \
 SLICK_PREVIEW_AWS_REGION=eu-west-1 \
 SLICK_PREVIEW_KUBECONFIG_PRIMARY=/tmp/dev-cluster \
@@ -518,6 +528,49 @@ Configure the DevPod marker:
 export SLICK_PROMPT_DEVPOD_SYMBOL=$'\uf487'      # Default
 export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF' # Default
 ```
+
+## SSHPod Detection
+
+When `SSHPOD` is nonempty, Slick shows the SSHPod hexagon and the name from `SSHPOD_WORKSPACE_ID` before the path. The default theme colors the marker from indigo to teal and uses solid teal for the icon-only form. If both `DEVPOD` and `SSHPOD` are active, Slick shows both markers.
+
+```text
+(󸀀 demo) ~/projects/slick main
+❯
+```
+
+Install the [SSHPod Icons font](#sshpod-icons-font) to display the hexagon. To use the Nerd Font Octicons terminal glyph `` instead, add this to your `.zshrc`.
+
+```zsh
+export SLICK_PROMPT_SSHPOD_SYMBOL=$'\uf489'
+```
+
+Plain mode and the classic theme use `(sshpod demo)` by default. Set `SLICK_PROMPT_SSHPOD_SYMBOL=""` to use the text form in the default theme too.
+
+Set `SLICK_PROMPT_SSHPOD_COLOR='#2DD4BF'` to use solid teal for the whole marker.
+
+### SSHPod Icons font
+
+[SSHPodIcons.ttf](fonts/SSHPodIcons.ttf) contains a single glyph based on the SSHPod logo. To install it for your user on Linux, run these commands from the Slick checkout.
+
+```sh
+install -Dm644 fonts/SSHPodIcons.ttf ~/.local/share/fonts/SSHPodIcons.ttf
+fc-cache -f ~/.local/share/fonts
+```
+
+Add this line to your Ghostty config, typically `~/.config/ghostty/config` or `~/.config/ghostty/config.ghostty`, alongside your existing font settings.
+
+```ini
+font-codepoint-map = U+F8000=SSHPod Icons
+```
+
+Reload Ghostty’s config and open a new tab. The first command below should report the **SSHPod Icons** font, and the second compares Octicons with the hexagon.
+
+```sh
+ghostty +show-face --cp=0xF8000
+just preview fonts
+```
+
+The [glyph source](fonts/sshpod-hexagon.svg) is adapted from the [SSHPod logo](https://github.com/sshpod/sshpod/blob/sandbox/docs/logo.svg), copyright © 2026 SSHPod, under the [BSD 3-Clause license](LICENSE). Rebuild with `python3 fonts/build.py` in an environment with FontTools installed.
 
 ## AWS Detection
 
@@ -642,7 +695,7 @@ Symbols made of icon-font glyphs (Nerd Font private-use characters, which is wha
 | Element | Plain mode with an icon-font symbol |
 |---|---|
 | AWS, Kubernetes, Ansible, Python | the text form: `(aws prod)`, `(k8s dev-cluster)`, `(ansible)`, `(project)` |
-| Toolbx, DevPod | `(toolbox codex)`, `(devpod hfile)` |
+| Toolbx, DevPod, SSHPod | `(toolbox codex)`, `(devpod hfile)`, `(sshpod demo)` |
 | Coding agent (the default `🤖` is an emoji and is kept) | `(claude)` |
 | Git branch symbol | omitted |
 | Git auth failed / remote unreachable | `auth-failed` / `offline` |

@@ -110,6 +110,12 @@ export SLICK_PROMPT_ROOT_SYMBOL="#"
 # Rendered as: (<symbol> <workspace-id>)
 #export SLICK_PROMPT_DEVPOD_SYMBOL=""
 
+# SSHPod marker symbol
+# Default: SSHPod Icons hexagon (U+F8000)
+# Use $'\uf489' for the Octicons terminal glyph in Nerd Fonts.
+# Set to "" for the text form (sshpod demo).
+#export SLICK_PROMPT_SSHPOD_SYMBOL=$'\U000F8000'
+
 # AWS marker symbol
 # Default: 󰸏 (Nerd Font glyph U+F0E0F)
 # Rendered as: (<symbol> <profile-or-region>); set to "" for the text form (aws prod)
@@ -175,6 +181,11 @@ export SLICK_PROMPT_ERROR_COLOR='#FF6B6B'
 # DevPod marker color
 # Default: #B4A7FF (lavender, truecolor; use e.g. 7 on terminals without it)
 #export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF'
+
+# SSHPod marker color
+# Default: gradient (#818CF8 to #2DD4BF)
+# Set a single color value for a solid marker.
+#export SLICK_PROMPT_SSHPOD_COLOR=gradient
 
 # Ansible marker color
 # Default: #FF5F5F (Ansible red, truecolor; use e.g. 7 on terminals without it)

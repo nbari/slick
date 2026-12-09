@@ -1,3 +1,10 @@
+## Unreleased
+
+### Added
+
+- Show SSHPod workspaces before the path using `SSHPOD` and `SSHPOD_WORKSPACE_ID`. The marker uses an indigo-to-teal gradient and the SSHPod Icons hexagon by default. Set `SLICK_PROMPT_SSHPOD_SYMBOL=$'\uf489'` for the Nerd Font Octicons terminal glyph, or set `SLICK_PROMPT_SSHPOD_COLOR` to a solid color.
+- Add the SSHPod Icons font and its source under `fonts/`, with installation instructions in the README. Run `just preview fonts` to compare the hexagon and Octicons glyphs.
+
 ## 0.31.0 (2026-12-07)
 
 ### Added

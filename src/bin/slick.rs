@@ -59,6 +59,8 @@ The default values are:
     SLICK_PROMPT_ROOT_COLOR=#FF6B6B
     SLICK_PROMPT_ROOT_SYMBOL=#
     SLICK_PROMPT_SSH_COLOR=#7C8597
+    SLICK_PROMPT_SSHPOD_COLOR=gradient (indigo to teal; use a color value for a solid marker)
+    SLICK_PROMPT_SSHPOD_SYMBOL=󸀀 (SSHPod Icons, U+F8000; use U+F489 for Octicons or "" for the text form)
     SLICK_PROMPT_SHORT_CONTEXT=0 (if set to 1 shortens context markers to icons/labels)
     SLICK_PROMPT_SHORT_PATH=0 (if set to 1 uses a compact path like ~/p/r/slick)
     SLICK_PROMPT_SHORT_TIMESTAMP=0 (if set to 1 uses %H:%M:%S in transient prompt)

@@ -11,6 +11,7 @@ SLICK_PREVIEW_ELAPSED=${SLICK_PREVIEW_ELAPSED:-0}
 SLICK_PREVIEW_INTERVAL=${SLICK_PREVIEW_INTERVAL:-1}
 SLICK_PREVIEW_TOOLBOX_NAME=${SLICK_PREVIEW_TOOLBOX_NAME:-codex}
 SLICK_PREVIEW_DEVPOD_NAME=${SLICK_PREVIEW_DEVPOD_NAME:-hfile}
+SLICK_PREVIEW_SSHPOD_NAME=${SLICK_PREVIEW_SSHPOD_NAME:-demo}
 SLICK_PREVIEW_AWS_PROFILE=${SLICK_PREVIEW_AWS_PROFILE:-${SLICK_PREVIEW_AWS_LABEL:-prod}}
 SLICK_PREVIEW_AWS_REGION=${SLICK_PREVIEW_AWS_REGION:-eu-central-1}
 SLICK_PREVIEW_KUBECONFIG_PRIMARY=${SLICK_PREVIEW_KUBECONFIG_PRIMARY:-${SLICK_PREVIEW_KUBECONFIG:-/tmp/dev-cluster}}
@@ -114,13 +115,14 @@ trap cleanup EXIT
 
 usage() {
   cat <<'USAGE'
-Usage: zsh scripts/preview_prompt.zsh [offline | worktree | --watch]
+Usage: zsh scripts/preview_prompt.zsh [offline | worktree | fonts | --watch]
 
 Use offline to preview the Git remote unreachable marker on its own.
 Use worktree to preview the linked worktree count.
+Use fonts to compare the Octicons and SSHPod Icons workspace markers.
 
 Renders prompt previews for the common context markers using the current
-SLICK_PROMPT_* environment variables plus simulated Toolbx, DevPod, AWS, k8s,
+SLICK_PROMPT_* environment variables plus simulated Toolbx, DevPod, SSHPod, AWS, k8s,
 Ansible, Python and coding-agent contexts, the git remote status markers and
 the classic theme.
 
@@ -132,6 +134,8 @@ Optional environment overrides:
   SLICK_PREVIEW_STATUS="M 2"
   SLICK_PREVIEW_TOOLBOX_NAME=toolbox
   SLICK_PREVIEW_DEVPOD_NAME=workspace
+  SLICK_PREVIEW_SSHPOD_NAME=demo
+  SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL=<glyph from your terminal font>
   SLICK_PREVIEW_AWS_PROFILE=prod
   SLICK_PREVIEW_AWS_REGION=eu-west-1
   SLICK_PREVIEW_KUBECONFIG_PRIMARY=/tmp/dev-cluster
@@ -194,6 +198,8 @@ render_prompt() {
     -u AWS_SESSION_TOKEN
     -u DEVPOD
     -u DEVPOD_WORKSPACE_ID
+    -u SSHPOD
+    -u SSHPOD_WORKSPACE_ID
     -u KUBECONFIG
     -u VIRTUAL_ENV
     -u VIRTUAL_ENV_PROMPT
@@ -241,6 +247,21 @@ show_worktree() {
   show_example "Detached checkout"
 }
 
+show_sshpod_font_example() {
+  show_example "$1" \
+    SSHPOD=true \
+    SSHPOD_WORKSPACE_ID="$SLICK_PREVIEW_SSHPOD_NAME" \
+    SLICK_PROMPT_PLAIN=0 \
+    SLICK_PROMPT_SSHPOD_SYMBOL="$2"
+}
+
+show_fonts() {
+  local PREVIEW_DATA=$(prompt_data false false)
+  local hexagon=${SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL:-$'\U000F8000'}
+  show_sshpod_font_example "SSHPod (Octicons terminal)" $'\uf489'
+  show_sshpod_font_example "SSHPod (Terminal Hexagon)" "$hexagon"
+}
+
 show_examples() {
   local kubeconfig
   kubeconfig=$(preview_kubeconfig)
@@ -260,6 +281,9 @@ show_examples() {
   show_example "DevPod" \
     DEVPOD=true \
     DEVPOD_WORKSPACE_ID="$SLICK_PREVIEW_DEVPOD_NAME"
+  show_example "SSHPod" \
+    SSHPOD=true \
+    SSHPOD_WORKSPACE_ID="$SLICK_PREVIEW_SSHPOD_NAME"
   show_example "AWS (profile)" \
     AWS_PROFILE="$SLICK_PREVIEW_AWS_PROFILE"
   show_example "AWS (region fallback)" \
@@ -302,6 +326,8 @@ show_examples() {
     SLICK_TEST_CONTAINERENV_PATH="$TOOLBOX_TMP/.containerenv"
     DEVPOD=true
     DEVPOD_WORKSPACE_ID="$SLICK_PREVIEW_DEVPOD_NAME"
+    SSHPOD=true
+    SSHPOD_WORKSPACE_ID="$SLICK_PREVIEW_SSHPOD_NAME"
     AWS_PROFILE="$SLICK_PREVIEW_AWS_PROFILE"
     BAO_ADDR=https://vault.prod.example:8200
     KUBECONFIG="$SLICK_PREVIEW_KUBECONFIG_PRIMARY"
@@ -380,6 +406,9 @@ show_examples() {
   PREVIEW_ELAPSED=''
 
   show_symbols
+  if [[ -n ${SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL:-} ]]; then
+    show_sshpod_font_example "SSHPod (Terminal Hexagon)" "$SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL"
+  fi
 }
 
 # One line per symbol, in its color, as slick would use it right now.
@@ -390,6 +419,7 @@ show_symbols() {
     'Coding agent:AGENT_SYMBOL:AGENT_COLOR'
     'Toolbx:TOOLBOX_SYMBOL:TOOLBOX_COLOR'
     'DevPod:DEVPOD_SYMBOL:DEVPOD_COLOR'
+    'SSHPod:SSHPOD_SYMBOL:SSHPOD_COLOR'
     'AWS:AWS_SYMBOL:AWS_COLOR'
     'OpenBao:BAO_SYMBOL:BAO_COLOR'
     'Kubernetes:K8S_SYMBOL:K8S_COLOR'
@@ -418,6 +448,9 @@ show_symbols() {
     label=${row%%:*}
     symbol=$(setting "${${row#*:}%%:*}")
     color=$(setting "${row##*:}")
+    if [[ $color == gradient ]]; then
+      color='#2DD4BF'
+    fi
     # %% keeps a literal percent sign in the symbol from being expanded.
     print -P -- "%F{${color}}${symbol//\%/%%}%f  ${(r:28:)label} SLICK_PROMPT_${${row#*:}%%:*}"
   done
@@ -445,7 +478,7 @@ main() {
   local mode=${1:-once}
 
   case "$mode" in
-    once|offline|worktree)
+    once|offline|worktree|fonts)
       ;;
     --watch)
       ;;
@@ -467,6 +500,10 @@ main() {
   fi
   if [[ "$mode" == worktree ]]; then
     show_worktree
+    return
+  fi
+  if [[ "$mode" == fonts ]]; then
+    show_fonts
     return
   fi
   setup_toolbox_fixture
