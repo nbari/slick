@@ -122,12 +122,20 @@ fn get_devpod_name() -> Option<String> {
     )
 }
 
-fn sshpod_marker(short: bool) -> Option<ContextMarker> {
-    let name = get_pod_workspace_from_env_vars(
+fn get_sshpod_name() -> Option<String> {
+    get_pod_workspace_from_env_vars(
         &get_env_var("SSHPOD"),
         &get_env_var("SSHPOD_WORKSPACE_ID"),
         "",
-    )?;
+    )
+}
+
+pub(crate) fn workspace_marker_active() -> bool {
+    get_devpod_name().is_some() || get_sshpod_name().is_some()
+}
+
+fn sshpod_marker(short: bool) -> Option<ContextMarker> {
+    let name = get_sshpod_name()?;
     let label = if name.is_empty() {
         "sshpod".to_string()
     } else {

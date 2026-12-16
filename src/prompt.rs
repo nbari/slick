@@ -2,6 +2,7 @@ use crate::{
     context::{
         agent_symbol_for, collect_context_markers, get_agent_name, plain_mode_enabled,
         readable_remote_marker, readable_symbol, text_symbols_enabled, use_text_symbols,
+        workspace_marker_active,
     },
     get_env, get_env_var,
 };
@@ -51,12 +52,17 @@ fn is_root() -> bool {
     get_current_uid() == 0
 }
 
-fn is_remote() -> bool {
-    env::var("SSH_CONNECTION").is_ok()
+fn has_unknown_ssh_peer(connection: &str) -> bool {
+    connection.split_ascii_whitespace().next() == Some("UNKNOWN")
 }
 
-fn append_identity_prefix(prompt: &mut String, is_root_user: bool, is_remote_user: bool) {
-    if is_remote_user {
+fn should_show_ssh_host() -> bool {
+    env::var("SSH_CONNECTION")
+        .is_ok_and(|connection| !has_unknown_ssh_peer(&connection) && !workspace_marker_active())
+}
+
+fn append_identity_prefix(prompt: &mut String, is_root_user: bool, show_ssh_host: bool) {
+    if show_ssh_host {
         if is_root_user {
             let _ = write!(
                 prompt,
@@ -588,7 +594,7 @@ fn append_cursor_shape(prompt: &mut String, keymap: &str) {
 fn build_transient_prompt(
     deserialized: &Prompt,
     is_root_user: bool,
-    is_remote_user: bool,
+    show_ssh_host: bool,
     symbol: &str,
     prompt_symbol_color: &str,
     transient_timestamp: &str,
@@ -598,7 +604,7 @@ fn build_transient_prompt(
     let encoding = current_prompt_literal_encoding();
 
     append_cursor_shape(&mut prompt, keymap);
-    append_identity_prefix(&mut prompt, is_root_user, is_remote_user);
+    append_identity_prefix(&mut prompt, is_root_user, show_ssh_host);
 
     if !transient_timestamp.is_empty() {
         let _ = write!(
@@ -635,7 +641,7 @@ fn build_transient_prompt(
 fn build_full_prompt(
     deserialized: &Prompt,
     is_root_user: bool,
-    is_remote_user: bool,
+    show_ssh_host: bool,
     symbol: &str,
     prompt_symbol_color: &str,
     time_elapsed: u64,
@@ -645,7 +651,7 @@ fn build_full_prompt(
     let encoding = current_prompt_literal_encoding();
 
     append_cursor_shape(&mut prompt, keymap);
-    append_identity_prefix(&mut prompt, is_root_user, is_remote_user);
+    append_identity_prefix(&mut prompt, is_root_user, show_ssh_host);
 
     append_context_markers(&mut prompt, encoding);
     append_git_user_name(&mut prompt, deserialized, encoding);
@@ -795,7 +801,7 @@ pub fn display(matches: &ArgMatches) {
         .map_or("", String::as_str);
 
     let is_root_user = is_root();
-    let is_remote_user = is_remote();
+    let show_ssh_host = should_show_ssh_host();
     // In plain mode icon-font glyphs become words: a reader cannot tell what
     // they depict. Set on every call so one render never affects the next.
     let plain = plain_mode_enabled(get_env("SLICK_PROMPT_PLAIN"), get_agent_name().is_some());
@@ -816,7 +822,7 @@ pub fn display(matches: &ArgMatches) {
         let rendered = build_full_prompt(
             &deserialized,
             is_root_user,
-            is_remote_user,
+            show_ssh_host,
             &full_symbol,
             &prompt_symbol_color,
             parse_time_elapsed(matches),
@@ -835,7 +841,7 @@ pub fn display(matches: &ArgMatches) {
             build_transient_prompt(
                 &deserialized,
                 is_root_user,
-                is_remote_user,
+                show_ssh_host,
                 &symbol,
                 &prompt_symbol_color,
                 transient_timestamp,
@@ -850,7 +856,7 @@ pub fn display(matches: &ArgMatches) {
         build_full_prompt(
             &deserialized,
             is_root_user,
-            is_remote_user,
+            show_ssh_host,
             &full_symbol,
             &prompt_symbol_color,
             parse_time_elapsed(matches),
@@ -862,10 +868,27 @@ pub fn display(matches: &ArgMatches) {
 #[cfg(test)]
 mod tests {
     use super::{
-        PromptLiteralEncoding, append_branch, compact_path, compact_path_segments,
-        escape_prompt_literal, git_user_name_is_hidden, plain_prompt, prompt_literal_encoding,
+        PromptLiteralEncoding, append_branch, append_identity_prefix, compact_path,
+        compact_path_segments, escape_prompt_literal, git_user_name_is_hidden,
+        has_unknown_ssh_peer, plain_prompt, prompt_literal_encoding,
     };
     use std::path::Path;
+
+    #[test]
+    fn test_unknown_ssh_peer_matches_the_first_field() {
+        assert!(has_unknown_ssh_peer("UNKNOWN 65535 UNKNOWN 65535"));
+        assert!(has_unknown_ssh_peer("UNKNOWN 65535 192.0.2.2 22"));
+        assert!(!has_unknown_ssh_peer("192.0.2.1 54321 UNKNOWN 65535"));
+        assert!(!has_unknown_ssh_peer("UNKNOWN-host 54321 192.0.2.2 22"));
+        assert!(!has_unknown_ssh_peer(""));
+    }
+
+    #[test]
+    fn test_identity_prefix_keeps_root_username_without_ssh_host() {
+        let mut prefix = String::new();
+        append_identity_prefix(&mut prefix, true, false);
+        assert_eq!(plain_prompt(&prefix, ""), "%n ");
+    }
 
     #[test]
     fn test_plain_prompt_strips_colours_and_escapes() {

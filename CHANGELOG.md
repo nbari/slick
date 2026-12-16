@@ -2,6 +2,7 @@
 
 ### Fixed
 
+- Omit the SSH `user@host` prefix when an SSHPod or DevPod marker is shown or OpenSSH reports an unknown peer. Root sessions still show the username.
 - Keep following Release runs through temporary GitHub read errors. Rerunning `just release` reuses an active or successful run for the same `develop` commit before advancing `main`.
 
 ## 0.32.0 (2026-12-09)

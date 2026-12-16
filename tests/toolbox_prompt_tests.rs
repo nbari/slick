@@ -414,6 +414,105 @@ fn test_sshpod_uses_its_own_marker() {
 }
 
 #[test]
+fn test_workspace_markers_replace_the_ssh_host() {
+    for (active, workspace_id, marker) in [
+        ("SSHPOD", "SSHPOD_WORKSPACE_ID", "sshpod"),
+        ("DEVPOD", "DEVPOD_WORKSPACE_ID", "devpod"),
+    ] {
+        assert_ssh_prompt_identity(
+            &[
+                ("SSH_CONNECTION", "192.0.2.1 54321 192.0.2.2 22"),
+                (active, "true"),
+                (workspace_id, "infra"),
+            ],
+            false,
+            &format!("({marker} infra) "),
+        );
+        assert_ssh_prompt_identity(
+            &[
+                ("SSH_CONNECTION", "192.0.2.1 54321 192.0.2.2 22"),
+                (active, "true"),
+                ("SLICK_PROMPT_SHORT_CONTEXT", "1"),
+            ],
+            false,
+            &format!("({marker}) "),
+        );
+    }
+}
+
+#[test]
+fn test_unknown_ssh_peer_omits_host_with_or_without_a_workspace_marker() {
+    let connection = ("SSH_CONNECTION", "UNKNOWN 65535 UNKNOWN 65535");
+    assert_ssh_prompt_identity(&[connection], false, "");
+    assert_ssh_prompt_identity(
+        &[
+            connection,
+            ("SSHPOD", "true"),
+            ("SSHPOD_WORKSPACE_ID", "infra"),
+        ],
+        false,
+        "(sshpod infra) ",
+    );
+}
+
+#[test]
+fn test_regular_ssh_keeps_the_host_when_workspace_markers_are_inactive() {
+    let connection = ("SSH_CONNECTION", "2001:db8::1 54321 2001:db8::2 22");
+    assert_ssh_prompt_identity(&[connection], true, "");
+    assert_ssh_prompt_identity(
+        &[
+            connection,
+            ("SSHPOD_WORKSPACE_ID", "infra"),
+            ("DEVPOD_WORKSPACE_ID", "demo"),
+            ("SSHPOD", ""),
+        ],
+        true,
+        "",
+    );
+}
+
+fn assert_ssh_prompt_identity(envs: &[(&str, &str)], show_host: bool, marker: &str) {
+    let root = uzers::get_current_uid() == 0;
+    for (args, plain) in [(&[][..], "0"), (&["--transient"][..], "0"), (&[][..], "1")] {
+        let output = common::slick_command()
+            .arg("prompt")
+            .args(args)
+            .env("SLICK_PROMPT_PLAIN", plain)
+            .env("SLICK_PROMPT_CURSOR_SHAPE", "")
+            .env("SLICK_PROMPT_ROOT_COLOR", "1")
+            .env("SLICK_PROMPT_SSH_COLOR", "8")
+            .env("SLICK_PROMPT_SSHPOD_SYMBOL", "")
+            .env("SLICK_PROMPT_DEVPOD_SYMBOL", "devpod")
+            .env("SLICK_PROMPT_SSHPOD_COLOR", "6")
+            .env("SLICK_PROMPT_DEVPOD_COLOR", "6")
+            .env("SLICK_PROMPT_PATH_COLOR", "7")
+            .envs(envs.iter().copied())
+            .output()
+            .expect("render SSH prompt");
+        assert!(output.status.success());
+        let prompt = String::from_utf8(output.stdout).expect("UTF-8 prompt");
+        let identity = match (plain == "1", root, show_host) {
+            (true, _, true) => "%n@%m ",
+            (true, true, false) => "%n ",
+            (false, true, true) => "%F{1}%n%F{8}@%m ",
+            (false, false, true) => "%F{8}%n@%m ",
+            (false, true, false) => "%F{1}%n ",
+            (_, false, false) => "",
+        };
+        let prefix = if plain == "1" {
+            format!("{identity}{marker}%~")
+        } else {
+            let marker_color = if marker.is_empty() { "" } else { "%F{6}" };
+            format!("{identity}{marker_color}{marker}%F{{7}}%~")
+        };
+        assert!(
+            prompt.starts_with(&prefix),
+            "expected {prefix:?}, got {prompt:?} with {envs:?} and {args:?}"
+        );
+    }
+}
+
+#[test]
 fn test_devpod_marker_precedes_virtual_env_marker() {
     let output = common::slick_command()
         .env("SLICK_PROMPT_AGENT", "0")

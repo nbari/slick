@@ -533,6 +533,8 @@ export SLICK_PROMPT_DEVPOD_COLOR='#B4A7FF' # Default
 
 When `SSHPOD` is nonempty, Slick shows the SSHPod hexagon and the name from `SSHPOD_WORKSPACE_ID` before the path. The default theme colors the marker from indigo to teal and uses solid teal for the icon-only form. If both `DEVPOD` and `SSHPOD` are active, Slick shows both markers.
 
+Slick omits the SSH `user@host` prefix when an SSHPod or DevPod marker is shown or when OpenSSH reports an `UNKNOWN` peer in `SSH_CONNECTION`. Root sessions still show the username.
+
 ```text
 (󸀀 demo) ~/projects/slick main
 ❯
