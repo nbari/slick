@@ -16,6 +16,11 @@
 # Default: 5
 export SLICK_PROMPT_CMD_MAX_EXEC_TIME=5
 
+# Show running and stopped Zsh jobs on the live prompt. Set to 0 to disable.
+#export SLICK_PROMPT_JOBS=1
+#export SLICK_PROMPT_JOBS_COLOR='#E990A9'
+#export SLICK_PROMPT_JOBS_SYMBOL=$'\uf4a0'
+
 # Enable/disable git fetch (1=enable, 0=disable)
 # Default: 1
 # Disable for faster prompts in large repos or slow networks

@@ -449,6 +449,64 @@ fn test_offline_preview_uses_the_configured_marker() {
 }
 
 #[test]
+fn test_live_job_marker_respects_theme_plain_mode_and_opt_out() {
+    let counts = ("_SLICK_PROMPT_JOBS", "1:1");
+    let marker = "[\u{f4a0} jobs:2 running:1 stopped:1]";
+    let text_marker = "[jobs:2 running:1 stopped:1]";
+    assert!(render_with(&[], &[counts]).contains(&format!("%F{{#E990A9}}{marker}%f\n")));
+    assert!(
+        render_with(&[], &[counts, ("SLICK_PROMPT_THEME", "classic")])
+            .contains(&format!("%F{{1}}{text_marker}%f\n"))
+    );
+    assert!(render_with(&[], &[counts, ("SLICK_PROMPT_PLAIN", "1")]).contains(text_marker));
+    assert!(!render_with(&[], &[counts, ("SLICK_PROMPT_JOBS", "0")]).contains("jobs:"));
+    assert!(!render_with(&["--transient"], &[counts]).contains("jobs:"));
+    assert!(
+        render_with(
+            &[],
+            &[
+                counts,
+                ("SLICK_PROMPT_JOBS_COLOR", "205"),
+                ("SLICK_PROMPT_JOBS_SYMBOL", "tasks"),
+            ],
+        )
+        .contains("%F{205}[tasks jobs:2 running:1 stopped:1]%f")
+    );
+    for value in ["", "0:0", "-1:1", "1:bad", &format!("{}:1", usize::MAX)] {
+        assert!(!render_with(&[], &[("_SLICK_PROMPT_JOBS", value)]).contains("jobs:"));
+    }
+}
+
+#[test]
+fn test_jobs_preview_renders_running_and_stopped_jobs() {
+    let output = common::slick_command_env(std::process::Command::new("zsh"))
+        .args([
+            "-df",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/scripts/preview_prompt.zsh"),
+            "jobs",
+        ])
+        .env("SLICK_PREVIEW_BIN", env!("CARGO_BIN_EXE_slick"))
+        .output()
+        .expect("run the jobs preview");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = strip_ansi(&String::from_utf8_lossy(&output.stdout));
+    let (idle, active) = text.split_once("One running job\n").expect("jobs preview");
+    assert!(idle.starts_with("No background jobs\n"));
+    assert!(!idle.contains("jobs:"));
+    for marker in [
+        "[\u{f4a0} jobs:1 running:1]",
+        "[\u{f4a0} jobs:2 running:1 stopped:1]",
+        "[\u{f4a0} jobs:1 stopped:1]",
+    ] {
+        assert!(active.contains(&format!("{marker}\n")), "{active}");
+    }
+}
+
+#[test]
 fn test_git_details_are_grouped_with_separators() {
     let data = "{\"branch\":\"develop\",\"status\":\"M 1 ?? 2\",\"action\":\"rebase\",\"staged\":true,\"stash\":2,\"remote\":[\"\u{f175}2\",\"\u{f176}1\"],\"fetch_failed\":true}";
     let args = ["-k", "main", "-r", "0", "-e", "75", "-d", data];

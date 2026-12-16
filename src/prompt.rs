@@ -561,6 +561,37 @@ fn append_elapsed(prompt: &mut String, time_elapsed: u64) {
     }
 }
 
+fn parse_job_counts(value: &str) -> Option<(usize, usize)> {
+    let (running, stopped) = value.split_once(':')?;
+    Some((running.parse().ok()?, stopped.parse().ok()?))
+}
+
+fn append_jobs(prompt: &mut String, encoding: PromptLiteralEncoding) {
+    let Some((running, stopped)) = parse_job_counts(&get_env_var("_SLICK_PROMPT_JOBS")) else {
+        return;
+    };
+    let Some(total) = running.checked_add(stopped).filter(|&total| total > 0) else {
+        return;
+    };
+    if get_env_var("SLICK_PROMPT_JOBS") == "0" {
+        return;
+    }
+
+    let _ = write!(prompt, "%F{{{}}}[", get_env("SLICK_PROMPT_JOBS_COLOR"));
+    let symbol = readable_symbol(get_env("SLICK_PROMPT_JOBS_SYMBOL"), "");
+    if !symbol.is_empty() {
+        let _ = write!(prompt, "{} ", escape_prompt_literal(symbol, encoding));
+    }
+    let _ = write!(prompt, "jobs:{total}");
+    if running > 0 {
+        let _ = write!(prompt, " running:{running}");
+    }
+    if stopped > 0 {
+        let _ = write!(prompt, " stopped:{stopped}");
+    }
+    prompt.push_str("]%f ");
+}
+
 fn trim_trailing_space(prompt: &mut String) {
     if prompt.ends_with(' ') {
         prompt.pop();
@@ -644,7 +675,7 @@ fn build_full_prompt(
     show_ssh_host: bool,
     symbol: &str,
     prompt_symbol_color: &str,
-    time_elapsed: u64,
+    matches: &ArgMatches,
     keymap: &str,
 ) -> String {
     let mut prompt = String::with_capacity(256);
@@ -666,9 +697,12 @@ fn build_full_prompt(
     let git_details = append_git_metadata(&mut prompt, deserialized, encoding);
     // The elapsed time is not about git: set it apart from the details.
     let before_elapsed = prompt.len();
-    append_elapsed(&mut prompt, time_elapsed);
+    append_elapsed(&mut prompt, parse_time_elapsed(matches));
     if git_details && prompt.len() > before_elapsed {
         prompt.insert_str(before_elapsed, &separator());
+    }
+    if !matches.get_flag("transient") {
+        append_jobs(&mut prompt, encoding);
     }
     trim_trailing_space(&mut prompt);
 
@@ -825,7 +859,7 @@ pub fn display(matches: &ArgMatches) {
             show_ssh_host,
             &full_symbol,
             &prompt_symbol_color,
-            parse_time_elapsed(matches),
+            matches,
             &keymap,
         );
         print!(
@@ -859,7 +893,7 @@ pub fn display(matches: &ArgMatches) {
             show_ssh_host,
             &full_symbol,
             &prompt_symbol_color,
-            parse_time_elapsed(matches),
+            matches,
             &keymap,
         )
     );
@@ -870,9 +904,17 @@ mod tests {
     use super::{
         PromptLiteralEncoding, append_branch, append_identity_prefix, compact_path,
         compact_path_segments, escape_prompt_literal, git_user_name_is_hidden,
-        has_unknown_ssh_peer, plain_prompt, prompt_literal_encoding,
+        has_unknown_ssh_peer, parse_job_counts, plain_prompt, prompt_literal_encoding,
     };
     use std::path::Path;
+
+    #[test]
+    fn test_parse_job_counts_requires_two_unsigned_numbers() {
+        assert_eq!(parse_job_counts("2:1"), Some((2, 1)));
+        for value in ["", "2", "2:", ":1", "-2:1", "2:1:0"] {
+            assert_eq!(parse_job_counts(value), None);
+        }
+    }
 
     #[test]
     fn test_unknown_ssh_peer_matches_the_first_field() {

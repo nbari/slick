@@ -47,7 +47,7 @@ check: clippy
 fmt:
   cargo fmt --all
 
-# Preview all prompt contexts, or select offline, worktree, or fonts
+# Preview all prompt contexts, or select offline, worktree, fonts, or jobs
 preview mode="once":
   zsh scripts/preview_prompt.zsh {{quote(mode)}}
 

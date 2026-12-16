@@ -186,6 +186,55 @@ zle() {
     return 0
 }
 
+(
+    unset SLICK_PROMPT_JOBS SLICK_PROMPT_JOBS_COLOR SLICK_PROMPT_JOBS_SYMBOL SLICK_PROMPT_THEME
+    typeset -a job_pids=()
+    trap 'if (( ${#job_pids} )); then
+        kill -KILL "${job_pids[@]}" 2>/dev/null || true
+        wait "${job_pids[@]}" 2>/dev/null || true
+    fi' EXIT
+
+    # Exercise the real snapshot hook and render before replacing the renderer below.
+    function render_live_jobs {
+        slick_prompt_precmd
+        slick_prompt_zle_line_init
+        slick_prompt_preexec
+        unset slick_prompt_timestamp
+    }
+
+    render_live_jobs
+    [[ "$PROMPT" != *'[ jobs:'* ]] || die "empty job table should have no marker"
+
+    sleep 60 &
+    job_pids+=($!)
+    render_live_jobs
+    [[ "$PROMPT" == *'[ jobs:1 running:1]'* ]] || die "live prompt should show a running job"
+
+    sleep 60 &
+    job_pids+=($!)
+    kill -STOP "$!"
+    repeat 100; do
+        [[ "${(j: :)jobstates}" == *suspended:* ]] && break
+        sleep 0.01
+    done
+    render_live_jobs
+    [[ "$PROMPT" == *'[ jobs:2 running:1 stopped:1]'* ]] || die "live prompt should count running and stopped jobs"
+
+    slick_prompt_set_prompt 0 1
+    [[ "$PROMPT" != *'[ jobs:'* ]] || die "transient prompt should omit jobs"
+
+    SLICK_PROMPT_JOBS=0
+    render_live_jobs
+    [[ -z "$slick_prompt_job_counts" && "$PROMPT" != *'[ jobs:'* ]] || die "opt-out should skip the job snapshot and marker"
+    unset SLICK_PROMPT_JOBS
+
+    kill -KILL "${job_pids[@]}"
+    wait "${job_pids[@]}" 2>/dev/null || true
+    job_pids=()
+    render_live_jobs
+    [[ "$PROMPT" != *'[ jobs:'* ]] || die "finished jobs should clear the marker"
+)
+
 function slick_prompt_render {
     if [[ "${SLICK_TEST_RENDER_PSVAR_LITERAL:-0}" == 1 ]]; then
         print -r -- "literal:%${slick_prompt_dollar_psvar_index}v"

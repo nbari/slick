@@ -58,6 +58,7 @@ typeset -g slick_prompt_fd
 typeset -g slick_prompt_timestamp
 typeset -g slick_prompt_elapsed
 typeset -g slick_prompt_now
+typeset -g slick_prompt_job_counts=''
 typeset -gi slick_prompt_exit_status=${slick_prompt_exit_status:-0}
 typeset -gi slick_prompt_dollar_psvar_index=${slick_prompt_dollar_psvar_index:-0}
 typeset -gi slick_prompt_backtick_psvar_index=${slick_prompt_backtick_psvar_index:-0}
@@ -132,6 +133,7 @@ function slick_prompt_rfc3339_timestamp {
 function slick_prompt_render {
     emulate -L zsh
 
+    local -x _SLICK_PROMPT_JOBS="$slick_prompt_job_counts"
     local exit_status=${1:-0}
     local transient=${2:-0}
     local transient_timestamp=${3:-}
@@ -258,9 +260,34 @@ function slick_prompt_accept_line {
     fi
 }
 
+function slick_prompt_collect_jobs {
+    emulate -L zsh
+
+    slick_prompt_job_counts=''
+    [[ "${SLICK_PROMPT_JOBS:-1}" == 0 ]] && return 0
+    if (( ! ${+jobstates} )); then
+        zmodload -F zsh/parameter p:jobstates 2>/dev/null || return 0
+    fi
+    (( ${#jobstates} )) || return 0
+
+    local state
+    local -i running=0 stopped=0
+    for state in "${jobstates[@]}"; do
+        case "$state" in
+            running:*) (( ++running )) ;;
+            suspended:*) (( ++stopped )) ;;
+        esac
+    done
+    if (( running || stopped )); then
+        slick_prompt_job_counts="${running}:${stopped}"
+    fi
+}
+
 function slick_prompt_precmd() {
     slick_prompt_exit_status=$?
     slick_prompt_data=""
+    # Capture once in the interactive shell for the live prompt and its redraws.
+    slick_prompt_collect_jobs
 
     # Clean up any lingering fd from previous prompt
     if [[ -n "${slick_prompt_fd-}" ]]; then

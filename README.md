@@ -197,6 +197,7 @@ export SLICK_PROMPT_AGENT_SYMBOLS=             # Per-agent symbols, e.g. "claude
 export SLICK_PROMPT_GIT_FETCH=1                # Enable git fetch (1=yes, 0/false/no/off=no)
 export SLICK_PROMPT_GIT_FETCH_INTERVAL=60      # Minimum seconds between background fetches per repo (0=every prompt)
 export SLICK_PROMPT_GIT_FETCH_TIMEOUT=5        # Seconds to wait for the background git fetch
+export SLICK_PROMPT_JOBS=1                     # Show running and stopped Zsh jobs (0=off)
 export SLICK_PROMPT_NO_GIT_UNAME=0             # Hide git username (1=hide, 0=show)
 export SLICK_PROMPT_PLAIN=auto                 # Plain one-line prompt (auto=when an agent is detected, 1=always, 0=never)
 export SLICK_PROMPT_NON_BREAKING_SPACE=$' ' # Non-breaking space character (default: U+00A0)
@@ -225,6 +226,7 @@ export SLICK_PROMPT_SSHPOD_SYMBOL=$'\U000F8000'      # SSHPod Icons hexagon
 export SLICK_PROMPT_TIME_ELAPSED_SYMBOL=$'\uf520'    # Shown before the elapsed time ("" = none)
 export SLICK_PROMPT_GIT_WORKTREE_SYMBOL=$'\uec7e'      # Prefix for the linked worktree count ("" hides it)
 export SLICK_PROMPT_GIT_STASH_SYMBOL=$'\uf51e'       # Shown before the number of stashes ("" = no count)
+export SLICK_PROMPT_JOBS_SYMBOL=$'\uf4a0'            # Job indicator glyph ("" = text only)
 export SLICK_PROMPT_EXIT_CODE=1                      # Show a failed command's exit status before the symbol (0 = off)
 export SLICK_PROMPT_AWS_SYMBOL=$'\U000F0E0F'   # AWS marker symbol ("" = text form)
 export SLICK_PROMPT_K8S_SYMBOL=$'\U000F10FE'   # Kubernetes marker symbol ("" = text form)
@@ -244,6 +246,7 @@ export SLICK_PROMPT_SSHPOD_COLOR=gradient     # SSHPod marker colors
 export SLICK_PROMPT_K8S_COLOR='#5B8DEF'        # Kubernetes marker color
 export SLICK_PROMPT_ANSIBLE_COLOR='#FF5F5F'    # Ansible marker color
 export SLICK_PROMPT_PATH_COLOR='#7DBFE8'       # Directory path color
+export SLICK_PROMPT_JOBS_COLOR='#E990A9'       # Background job indicator color
 export SLICK_PROMPT_PYTHON_ENV_COLOR='#FFD43B' # Virtualenv/pyenv color
 export SLICK_PROMPT_SYMBOL_COLOR=5             # Prompt symbol color (the terminal's magenta)
 export SLICK_PROMPT_VICMD_COLOR='#EED49F'      # Vi command mode color
@@ -438,10 +441,13 @@ just preview
 just preview offline   # Show the Git remote unreachable marker on its own
 just preview worktree  # Show the prompt with two linked worktrees
 just preview fonts     # Compare the SSHPod glyphs
+just preview jobs      # Show simulated running and stopped jobs
 just preview-watch
 ```
 
 Set `SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL` to a character from your terminal font to add an SSHPod example after the symbol list. The [SSHPod Icons font](#sshpod-icons-font) provides the default hexagon at U+F8000.
+
+The live prompt shows jobs tracked by the current Zsh session, for example `[ jobs:2 running:1 stopped:1]`. The marker appears only when there is a running or stopped job. Set `SLICK_PROMPT_JOBS=0` to turn it off.
 
 Optional overrides let you tune the sample names and branch data, including dedicated AWS profile/region and multi-kubeconfig previews:
 

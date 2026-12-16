@@ -115,11 +115,12 @@ trap cleanup EXIT
 
 usage() {
   cat <<'USAGE'
-Usage: zsh scripts/preview_prompt.zsh [offline | worktree | fonts | --watch]
+Usage: zsh scripts/preview_prompt.zsh [offline | worktree | fonts | jobs | --watch]
 
 Use offline to preview the Git remote unreachable marker on its own.
 Use worktree to preview the linked worktree count.
 Use fonts to compare the Octicons and SSHPod Icons workspace markers.
+Use jobs to preview the background job indicator with simulated jobs.
 
 Renders prompt previews for the common context markers using the current
 SLICK_PROMPT_* environment variables plus simulated Toolbx, DevPod, SSHPod, AWS, k8s,
@@ -184,6 +185,7 @@ render_prompt() {
     env_args+=(-u "$name")
   done
   env_args+=(
+    -u _SLICK_PROMPT_JOBS
     -u BAO_ADDR
     -u VAULT_ADDR
     -u AI_AGENT
@@ -260,6 +262,14 @@ show_fonts() {
   local hexagon=${SLICK_PREVIEW_SSHPOD_HEXAGON_SYMBOL:-$'\U000F8000'}
   show_sshpod_font_example "SSHPod (Octicons terminal)" $'\uf489'
   show_sshpod_font_example "SSHPod (Terminal Hexagon)" "$hexagon"
+}
+
+show_jobs() {
+  local PREVIEW_DATA=$(prompt_data false false)
+  show_example "No background jobs"
+  show_example "One running job" SLICK_PROMPT_JOBS=1 _SLICK_PROMPT_JOBS=1:0
+  show_example "One running job and one stopped job" SLICK_PROMPT_JOBS=1 _SLICK_PROMPT_JOBS=1:1
+  show_example "One stopped job" SLICK_PROMPT_JOBS=1 _SLICK_PROMPT_JOBS=0:1
 }
 
 show_examples() {
@@ -478,7 +488,7 @@ main() {
   local mode=${1:-once}
 
   case "$mode" in
-    once|offline|worktree|fonts)
+    once|offline|worktree|fonts|jobs)
       ;;
     --watch)
       ;;
@@ -504,6 +514,10 @@ main() {
   fi
   if [[ "$mode" == fonts ]]; then
     show_fonts
+    return
+  fi
+  if [[ "$mode" == jobs ]]; then
+    show_jobs
     return
   fi
   setup_toolbox_fixture

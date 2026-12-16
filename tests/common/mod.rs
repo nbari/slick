@@ -35,7 +35,7 @@ pub fn create_commit(repo: &Repository, message: &str) {
 
 /// Variables slick reads besides `SLICK_PROMPT_*`: left set in the developer's
 /// shell they would change the rendered prompt.
-const AMBIENT_VARS: [&str; 13] = [
+const AMBIENT_VARS: [&str; 14] = [
     "BAO_ADDR",
     "VAULT_ADDR",
     "KUBECONFIG",
@@ -44,6 +44,7 @@ const AMBIENT_VARS: [&str; 13] = [
     "CONDA_DEFAULT_ENV",
     "PYENV_VERSION",
     "SSH_CONNECTION",
+    "_SLICK_PROMPT_JOBS",
     "CLAUDECODE",
     "AI_AGENT",
     "XDG_CACHE_HOME",

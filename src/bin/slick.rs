@@ -51,6 +51,9 @@ The default values are:
     SLICK_PROMPT_K8S_SYMBOL=󱃾 (set to "" for the text form: (k8s dev-cluster))
     SLICK_PROMPT_K8S_FULL_CONTEXT=0 (if set to 1 shows the context name unshortened, up to 64 characters)
     SLICK_PROMPT_GIT_UNAME_COLOR=#7C8597
+    SLICK_PROMPT_JOBS=1 (shows running and stopped Zsh jobs on the live prompt; 0 to disable)
+    SLICK_PROMPT_JOBS_COLOR=#E990A9
+    SLICK_PROMPT_JOBS_SYMBOL= (empty uses the text form)
     SLICK_PROMPT_NON_BREAKING_SPACE="\u{a0}"
     SLICK_PROMPT_PATH_COLOR=#7DBFE8
     SLICK_PROMPT_PLAIN=auto (one-line prompt without colours or escape codes; auto enables it when an agent is detected, 1 forces it, 0 disables it)

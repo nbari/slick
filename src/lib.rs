@@ -54,6 +54,8 @@ struct EnvDefaults {
     separator_color: String,
     git_status_style: String,
     git_uname_color: String,
+    jobs_color: String,
+    jobs_symbol: String,
     non_breaking_space: String,
     path_color: String,
     python_env_color: String,
@@ -87,9 +89,7 @@ impl EnvDefaults {
         // truecolor palette and the Nerd Font symbols.
         let classic = env::var("SLICK_PROMPT_THEME")
             .is_ok_and(|theme| theme.trim().eq_ignore_ascii_case("classic"));
-        let themed = |modern: &'static str, classic_value: &'static str| {
-            if classic { classic_value } else { modern }
-        };
+        let themed = |modern, classic_value| if classic { classic_value } else { modern };
         let var = get_env_var_or;
         Self {
             agent_color: var("SLICK_PROMPT_AGENT_COLOR", themed("#A9B1D6", "7")),
@@ -156,6 +156,8 @@ impl EnvDefaults {
             separator_color: var("SLICK_PROMPT_SEPARATOR_COLOR", "#4A5263"),
             git_status_style: var("SLICK_PROMPT_GIT_STATUS_STYLE", themed("signs", "letters")),
             git_uname_color: var("SLICK_PROMPT_GIT_UNAME_COLOR", themed("#7C8597", "8")),
+            jobs_color: var("SLICK_PROMPT_JOBS_COLOR", themed("#E990A9", "1")),
+            jobs_symbol: var("SLICK_PROMPT_JOBS_SYMBOL", themed("\u{f4a0}", "")),
             non_breaking_space: var("SLICK_PROMPT_NON_BREAKING_SPACE", "\u{a0}"),
             path_color: var("SLICK_PROMPT_PATH_COLOR", themed("#7DBFE8", "74")),
             python_env_color: var("SLICK_PROMPT_PYTHON_ENV_COLOR", themed("#FFD43B", "7")),
@@ -231,6 +233,8 @@ pub fn get_env(e: &str) -> &str {
         "SLICK_PROMPT_SEPARATOR_COLOR" => &cache.separator_color,
         "SLICK_PROMPT_GIT_STATUS_STYLE" => &cache.git_status_style,
         "SLICK_PROMPT_GIT_UNAME_COLOR" => &cache.git_uname_color,
+        "SLICK_PROMPT_JOBS_COLOR" => &cache.jobs_color,
+        "SLICK_PROMPT_JOBS_SYMBOL" => &cache.jobs_symbol,
         "SLICK_PROMPT_NON_BREAKING_SPACE" => &cache.non_breaking_space,
         "SLICK_PROMPT_BAO_COLOR" => &cache.bao_color,
         "SLICK_PROMPT_BAO_SYMBOL" => &cache.bao_symbol,
